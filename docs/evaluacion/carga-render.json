@@ -1,0 +1,35 @@
+[
+  {
+    "concurrency": 1,
+    "requests": 30,
+    "success": 29,
+    "errors": 1,
+    "p50_ms": 508.4,
+    "p95_ms": 3674.9,
+    "max_ms": 46886.3,
+    "rps": 0.47,
+    "sample": "TimeoutError"
+  },
+  {
+    "concurrency": 5,
+    "requests": 30,
+    "success": 30,
+    "errors": 0,
+    "p50_ms": 445.9,
+    "p95_ms": 579.7,
+    "max_ms": 580.4,
+    "rps": 10.32,
+    "sample": "{\"status\":\"ok\",\"db\":\"connected\"}"
+  },
+  {
+    "concurrency": 10,
+    "requests": 30,
+    "success": 30,
+    "errors": 0,
+    "p50_ms": 452.8,
+    "p95_ms": 873.0,
+    "max_ms": 899.8,
+    "rps": 16.98,
+    "sample": "{\"status\":\"ok\",\"db\":\"connected\"}"
+  }
+]
