@@ -1,0 +1,38 @@
+name: API - smoke test
+
+on:
+  workflow_dispatch:
+    inputs:
+      api_base_url:
+        description: URL HTTPS del servicio de API
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    environment: production
+    env:
+      API_BASE_URL: ${{ inputs.api_base_url || vars.API_BASE_URL }}
+
+    steps:
+      - name: Verificar endpoint de salud
+        run: |
+          [[ "$API_BASE_URL" == https://* ]]
+          curl --fail --silent --show-error --proto '=https' --retry 20 --retry-delay 10 \
+            --retry-max-time 240 \
+            "${API_BASE_URL%/}/health"
+
+      - name: Verificar conexión con la base de datos
+        run: |
+          curl --fail --silent --show-error --proto '=https' \
+            "${API_BASE_URL%/}/health/db"
+
+      - name: Verificar la ruta de gastos y su autenticación
+        run: |
+          estado=$(curl --silent --show-error --proto '=https' --output /dev/null --write-out '%{http_code}' \
+            "${API_BASE_URL%/}/api/transactions/spending")
+          test "$estado" = 401

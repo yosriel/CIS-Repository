@@ -1,12 +1,20 @@
 name: API - pruebas
 
 on:
+  push:
+    branches:
+      - main
+    paths:
+      - back/**
+      - .github/workflows/api-tests.yml
+      - render.yaml
   pull_request:
     branches:
       - main
-      - dev
     paths:
-      - "**"
+      - back/**
+      - .github/workflows/api-tests.yml
+      - render.yaml
 
 permissions:
   contents: read
@@ -14,6 +22,10 @@ permissions:
 jobs:
   validate:
     runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: back
 
     services:
       postgres:
@@ -50,16 +62,13 @@ jobs:
         with:
           node-version: 24
           cache: npm
-          cache-dependency-path: package-lock.json
+          cache-dependency-path: back/package-lock.json
 
       - name: Instalar dependencias
         run: npm ci
 
-      - name: Generar cliente Prisma
-        run: npx prisma generate
-
       - name: Aplicar migraciones de prueba
-        run: npx prisma migrate deploy
+        run: npm run prisma:migrate
 
       - name: Comprobar tipos TypeScript
         run: npm run typecheck
@@ -69,3 +78,6 @@ jobs:
 
       - name: Compilar aplicación
         run: npm run build
+
+      - name: Escanear dependencias
+        run: npm audit --audit-level high
