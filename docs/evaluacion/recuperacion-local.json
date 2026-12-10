@@ -1,0 +1,13 @@
+{
+  "scenario": "terminaci\u00f3n SIGTERM y reinicio manual de proceso API en localhost",
+  "database": "no consultada en este escenario; sin PostgreSQL local",
+  "outage_detected": true,
+  "recovery_time_seconds": 0.31,
+  "health_after_restart": 200,
+  "simulated_db_unavailable": {
+    "liveness_http": 200,
+    "readiness_http": 500
+  },
+  "production_touched": false,
+  "note": "Prueba de recuperaci\u00f3n de proceso, no demuestra HA del proveedor ni recuperaci\u00f3n de datos."
+}
