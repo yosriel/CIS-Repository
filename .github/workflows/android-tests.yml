@@ -1,0 +1,40 @@
+name: Android - pruebas
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - front/**
+      - .github/workflows/android-tests.yml
+  pull_request:
+    branches:
+      - main
+    paths:
+      - front/**
+      - .github/workflows/android-tests.yml
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: front
+    env:
+      EXPO_PUBLIC_API_URL: https://api.example.test
+      NOVABANK_RELEASE: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: front/package-lock.json
+      - run: npm ci
+      - run: npx tsc --noEmit
+      - run: npm run test:all
+      - run: npx expo config --type public
+      - run: npm audit --omit=dev --audit-level high

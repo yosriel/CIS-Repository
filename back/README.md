@@ -49,9 +49,9 @@ Para ejecutar la versión compilada localmente usa `npm start`.
 
 ## Despliegue
 
-El Blueprint `render.yaml` compila y migra la base. Configura el servicio existente para desplegar `main` en el repositorio de backend. El chequeo `/health/db` comprueba la conexión con PostgreSQL. Desde otra red, comprueba que `GET /api/transactions/spending` sobre HTTPS devuelve 401 sin credenciales y responde con los totales con una cuenta de prueba. Los controles del workflow de despliegue usan `API_BASE_URL`.
+El Blueprint `../render.yaml` usa `back/` como directorio raíz. El servicio de CIS compila la API y aplica las migraciones al iniciar. El chequeo `/health/db` comprueba la conexión con PostgreSQL. Configura `API_BASE_URL` en GitHub o pásala al ejecutar **API - smoke test**. Con una cuenta de prueba, verifica que `GET /api/transactions/spending` sobre HTTPS devuelve los totales.
 
-- Guarda `DATABASE_URL`, ambos secretos JWT y `ENCRYPTION_KEY` en Render. Conserva la clave de cifrado de una base existente para poder descifrar sus registros. Usa TLS para la conexión a PostgreSQL. La app móvil consume la API y el acceso PostgreSQL queda en el servidor.
+- Guarda `DATABASE_URL` en Render con TLS habilitado. El Blueprint genera la clave de cifrado y los secretos JWT para una base nueva. Si reutilizas datos cifrados, guarda también la clave original de la base. La app consume la API y el acceso PostgreSQL queda en el servidor.
 - Configura uno de los pares `BREVO_API_KEY` y `BREVO_FROM_EMAIL`, o `RESEND_API_KEY` y `RESEND_FROM`, con un remitente verificado. Prueba la llegada de los OTP, el restablecimiento de contraseña y el PDF de estado de cuenta en un buzón autorizado.
 - Configura Decolecta, Face++ y Cloudinary para el registro e ingreso facial. Las nuevas imágenes usan entrega autenticada con enlaces temporales para la comparación. Antes de usar datos personales, migra los archivos públicos anteriores a entrega autenticada y revisa el control de acceso a la consulta de DNI y la verificación de presencia en el ingreso facial.
 - Conserva `CORS_ORIGIN` vacío para un servicio exclusivo de móviles. Para un cliente web, configura sus orígenes HTTPS exactos. Verifica la cadena real de proxies en el despliegue antes de ajustar `TRUST_PROXY_HOPS`, ya que interviene en el geocontrol y en los límites por IP.

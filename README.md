@@ -1,0 +1,11 @@
+# CIS Repository
+
+Este repositorio contiene [la aplicación Android](front/README.md) en `front/` y [la API de NovaBank](back/README.md) en `back/`. Los requisitos, los comandos locales y los ejemplos de configuración están en cada aplicación.
+
+## Despliegue de NovaBank
+
+1. Conecta `yosriel/CIS-Repository` a Render y crea un Blueprint desde `main`. Render usa `back/` para compilar y ejecutar el servicio `novabank-cis-api`.
+2. Configura `DATABASE_URL` en Render con una base PostgreSQL de CIS y TLS. Para habilitar correo y verificación de identidad, configura los proveedores indicados en [la guía de la API](back/README.md#despliegue).
+3. Verifica la URL HTTPS del nuevo servicio con el workflow **API - smoke test**. Después úsala como `EXPO_PUBLIC_API_URL` para compilar el APK de `front/` siguiendo [la guía de Android](front/README.md#verificación-y-compilación).
+
+El plan Free del Blueprint sirve para validar la integración. Para una publicación permanente, configura los recursos y el acceso a proveedores antes de distribuir el APK. NovaBank utiliza un catálogo y un saldo de demostración.

@@ -1,6 +1,14 @@
 import "dotenv/config";
 import { z } from "zod";
 
+const formatoHexadecimal = /^[0-9a-f]{64}$/i;
+const formatoBase64 = /^[A-Za-z0-9+/]{43}=$/;
+const claveCifrado = z.string()
+  .refine((valor) => formatoHexadecimal.test(valor) || formatoBase64.test(valor), {
+    message: "ENCRYPTION_KEY debe representar 32 bytes en hexadecimal o Base64",
+  })
+  .transform((valor) => formatoHexadecimal.test(valor) ? valor : Buffer.from(valor, "base64").toString("hex"));
+
 const envSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   PORT: z.coerce.number().default(3000),
@@ -11,7 +19,7 @@ const envSchema = z.object({
   JWT_REFRESH_SECRET: z.string().min(32, "JWT_REFRESH_SECRET debe tener al menos 32 caracteres"),
   JWT_ACCESS_TTL: z.string().default("15m"),
   JWT_REFRESH_TTL: z.string().default("30d"),
-  ENCRYPTION_KEY: z.string().regex(/^[0-9a-f]{64}$/i, "ENCRYPTION_KEY debe ser un string hexadecimal de 64 caracteres (32 bytes)"),
+  ENCRYPTION_KEY: claveCifrado,
   DNI_PROVIDER_TOKEN: z.string().optional(),
   FACEPP_API_KEY: z.string().optional(),
   FACEPP_API_SECRET: z.string().optional(),
@@ -39,5 +47,5 @@ export const env = {
   isProduction: parsed.data.NODE_ENV === "production",
   // Render expone esta variable sola en cada servicio web — sirve de
   // respaldo si no se configuró PUBLIC_BASE_URL a mano.
-  publicBaseUrl: parsed.data.PUBLIC_BASE_URL ?? process.env.RENDER_EXTERNAL_URL ?? "https://novabank-api-o6dx.onrender.com",
+  publicBaseUrl: parsed.data.PUBLIC_BASE_URL ?? process.env.RENDER_EXTERNAL_URL ?? `http://localhost:${parsed.data.PORT}`,
 };

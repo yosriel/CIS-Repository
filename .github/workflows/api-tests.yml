@@ -1,0 +1,83 @@
+name: API - pruebas
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - back/**
+      - .github/workflows/api-tests.yml
+      - render.yaml
+  pull_request:
+    branches:
+      - main
+    paths:
+      - back/**
+      - .github/workflows/api-tests.yml
+      - render.yaml
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: back
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: novabank
+          POSTGRES_PASSWORD: novabank
+          POSTGRES_DB: novabank_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U novabank -d novabank_test"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+
+    env:
+      DATABASE_URL: postgresql://novabank:novabank@localhost:5432/novabank_test
+      NODE_ENV: test
+      RUN_NOVABANK_DATABASE_TESTS: "1"
+      JWT_ACCESS_SECRET: "test-access-secret-32-characters-long"
+      JWT_REFRESH_SECRET: "test-refresh-secret-32-characters"
+      JWT_ACCESS_TTL: "15m"
+      JWT_REFRESH_TTL: "30d"
+      ENCRYPTION_KEY: "0000000000000000000000000000000000000000000000000000000000000000"
+      CORS_ORIGIN: "http://localhost:8081"
+
+    steps:
+      - name: Descargar código
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: back/package-lock.json
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Aplicar migraciones de prueba
+        run: npm run prisma:migrate
+
+      - name: Comprobar tipos TypeScript
+        run: npm run typecheck
+
+      - name: Ejecutar pruebas unitarias y de integración
+        run: npm run test:ci
+
+      - name: Compilar aplicación
+        run: npm run build
+
+      - name: Escanear dependencias
+        run: npm audit --audit-level high
