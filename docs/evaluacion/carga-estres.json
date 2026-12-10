@@ -1,0 +1,15 @@
+{
+  "concurrency": 40,
+  "requests": 120,
+  "success": 120,
+  "errors": 0,
+  "error_types": [],
+  "p50_ms": 794.0,
+  "p95_ms": 4770.0,
+  "p99_ms": 4865.5,
+  "max_ms": 4873.2,
+  "rps": 18.71,
+  "wall_seconds": 6.41,
+  "route": "GET /health/db",
+  "warning": "Synthetic health check only, not business transaction stress."
+}

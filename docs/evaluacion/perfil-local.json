@@ -1,0 +1,51 @@
+{
+  "scope": "Node local, GET /health, sin DB",
+  "requests": 80,
+  "success": 80,
+  "errors": 0,
+  "elapsed_ms": 39,
+  "profile": "perfil-local.cpuprofile",
+  "production_touched": false,
+  "top_sampled_functions": [
+    {
+      "function": "(garbage collector)",
+      "url": "",
+      "samples": 4
+    },
+    {
+      "function": "addRequest",
+      "url": "node:_http_agent",
+      "samples": 3
+    },
+    {
+      "function": "_addHeaderLine",
+      "url": "node:_http_incoming",
+      "samples": 2
+    },
+    {
+      "function": "(program)",
+      "url": "",
+      "samples": 2
+    },
+    {
+      "function": "Socket",
+      "url": "node:net",
+      "samples": 1
+    },
+    {
+      "function": "tickOnSocket",
+      "url": "node:_http_client",
+      "samples": 1
+    },
+    {
+      "function": "Writable.write",
+      "url": "node:internal/streams/writable",
+      "samples": 1
+    },
+    {
+      "function": "runMicrotasks",
+      "url": "",
+      "samples": 1
+    }
+  ]
+}

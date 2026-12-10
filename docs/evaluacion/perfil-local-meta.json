@@ -1,0 +1,9 @@
+{
+  "scope": "Node local, GET /health, sin DB",
+  "requests": 80,
+  "success": 80,
+  "errors": 0,
+  "elapsed_ms": 39,
+  "profile": "perfil-local.cpuprofile",
+  "production_touched": false
+}
