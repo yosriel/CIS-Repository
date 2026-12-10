@@ -9,3 +9,7 @@ Este repositorio contiene [la aplicación Android](front/README.md) en `front/` 
 3. Verifica la URL HTTPS del nuevo servicio con el workflow **API - smoke test**. Después úsala como `EXPO_PUBLIC_API_URL` para compilar el APK de `front/` siguiendo [la guía de Android](front/README.md#verificación-y-compilación).
 
 El plan Free del Blueprint sirve para validar la integración. Para una publicación permanente, configura los recursos y el acceso a proveedores antes de distribuir el APK. NovaBank utiliza un catálogo y un saldo de demostración.
+
+## Evaluación técnica
+
+La [evaluación de rendimiento, monitoreo, perfilamiento y recuperación](docs/evaluacion/README.md) incluye resultados, gráfico SVG, datos brutos y scripts reproducibles.
