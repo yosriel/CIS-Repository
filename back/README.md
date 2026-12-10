@@ -32,7 +32,7 @@ Todos estos endpoints requieren `Authorization: Bearer <accessToken>`.
 | #28 | `POST /api/statements/send` recibe `month`, `year` y `password` de 12–64 caracteres ASCII sin espacios. Envía un PDF AES-256 al correo registrado y devuelve 204 cuando el proveedor acepta el envío. |
 | Auditoría | `POST /api/audit/events` acepta entre 1 y 50 eventos `screen_view` con el identificador `screen`. Requiere un token de acceso y guarda los eventos con el usuario de la sesión. Devuelve 204. |
 
-El código de confirmación es de un solo uso. El despliegue necesita Brevo o Resend para entregar OTP y estados de cuenta. Configura las credenciales en el servidor. Para geocontrol tras un proxy configura `TRUST_PROXY_HOPS` con el número comprobado de saltos de confianza. El valor inicial es cero. En producción las operaciones protegidas requieren un país reconocido.
+El código de confirmación es de un solo uso. El despliegue necesita Brevo o Resend para entregar OTP y estados de cuenta. Configura las credenciales en el servidor. Render recibe tráfico a través de Cloudflare y su balanceador; el Blueprint CIS configura `TRUST_PROXY_HOPS=2` para resolver la IP del cliente desde la cadena confiable. En producción las operaciones protegidas requieren un país reconocido.
 
 ## Verificación
 
@@ -54,5 +54,5 @@ El Blueprint `../render.yaml` usa `back/` como directorio raíz. El servicio de 
 - Guarda `DATABASE_URL` en Render con TLS habilitado. El Blueprint genera la clave de cifrado y los secretos JWT para una base nueva. Si reutilizas datos cifrados, guarda también la clave original de la base. La app consume la API y el acceso PostgreSQL queda en el servidor.
 - Configura uno de los pares `BREVO_API_KEY` y `BREVO_FROM_EMAIL`, o `RESEND_API_KEY` y `RESEND_FROM`, con un remitente verificado. Prueba la llegada de los OTP, el restablecimiento de contraseña y el PDF de estado de cuenta en un buzón autorizado.
 - Configura Decolecta, Face++ y Cloudinary para el registro e ingreso facial. Las nuevas imágenes usan entrega autenticada con enlaces temporales para la comparación. Antes de usar datos personales, migra los archivos públicos anteriores a entrega autenticada y revisa el control de acceso a la consulta de DNI y la verificación de presencia en el ingreso facial.
-- Conserva `CORS_ORIGIN` vacío para un servicio exclusivo de móviles. Para un cliente web, configura sus orígenes HTTPS exactos. Verifica la cadena real de proxies en el despliegue antes de ajustar `TRUST_PROXY_HOPS`, ya que interviene en el geocontrol y en los límites por IP.
+- Conserva `CORS_ORIGIN` vacío para un servicio exclusivo de móviles. Para un cliente web, configura sus orígenes HTTPS exactos. `TRUST_PROXY_HOPS=2` corresponde a Cloudflare y al balanceador de Render y permite obtener la IP cliente sin confiar en cabeceras arbitrarias enviadas desde la app.
 - Las altas y los cambios de contraseña usan Argon2id. El primer inicio de sesión correcto actualiza los hashes bcrypt cuando la contraseña cabe en el límite de bcrypt de 72 bytes. Las contraseñas anteriores que superen ese límite pueden sustituirse desde el cambio o restablecimiento de contraseña.
