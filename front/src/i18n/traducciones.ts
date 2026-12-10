@@ -19,7 +19,7 @@ export const traducciones: Record<Idioma, Record<string, string>> = {
     'welcome.sub': 'Paga con QR, transfiere a cualquier banco y controla tu tarjeta con la discreción que esperas.',
     'welcome.createAccount': 'Crear cuenta',
     'welcome.haveAccount': 'Ya tengo cuenta',
-    'welcome.footer': 'Supervisado por la SBS · NOVABANK S.A.C.',
+    'welcome.footer': 'NovaBank · Banca digital',
 
     // login
     'login.greeting': 'Hola de vuelta,',
@@ -641,7 +641,7 @@ export const traducciones: Record<Idioma, Record<string, string>> = {
     'welcome.sub': 'Pay with QR, transfer to any bank, and control your card with the discretion you expect.',
     'welcome.createAccount': 'Create account',
     'welcome.haveAccount': 'I already have an account',
-    'welcome.footer': 'Supervised by the SBS · NOVABANK S.A.C.',
+    'welcome.footer': 'NovaBank · Digital banking',
 
     'login.greeting': 'Welcome back,',
     'login.subtitle': 'Sign in with your registered email address.',

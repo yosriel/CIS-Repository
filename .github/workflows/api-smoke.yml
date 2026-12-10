@@ -1,6 +1,8 @@
 name: API - smoke test
 
 on:
+  schedule:
+    - cron: '17 * * * *'
   workflow_dispatch:
     inputs:
       api_base_url:
@@ -15,24 +17,27 @@ jobs:
   smoke:
     runs-on: ubuntu-latest
     environment: production
+    timeout-minutes: 5
     env:
-      API_BASE_URL: ${{ inputs.api_base_url || vars.API_BASE_URL }}
+      API_BASE_URL: ${{ inputs.api_base_url || vars.API_BASE_URL || 'https://novabank-cis-api-zilo.onrender.com' }}
 
     steps:
       - name: Verificar endpoint de salud
         run: |
           [[ "$API_BASE_URL" == https://* ]]
-          curl --fail --silent --show-error --proto '=https' --retry 20 --retry-delay 10 \
-            --retry-max-time 240 \
-            "${API_BASE_URL%/}/health"
+          curl --fail --silent --show-error --proto '=https' --retry 5 --retry-all-errors \
+            --retry-delay 5 --retry-max-time 160 --connect-timeout 10 --max-time 25 \
+            "${API_BASE_URL%/}/health" |
+            jq -e '.status == "ok"'
 
       - name: Verificar conexión con la base de datos
         run: |
-          curl --fail --silent --show-error --proto '=https' \
-            "${API_BASE_URL%/}/health/db"
+          curl --fail --silent --show-error --proto '=https' --max-time 15 \
+            "${API_BASE_URL%/}/health/db" |
+            jq -e '.status == "ok" and .db == "connected"'
 
       - name: Verificar la ruta de gastos y su autenticación
         run: |
-          estado=$(curl --silent --show-error --proto '=https' --output /dev/null --write-out '%{http_code}' \
+          estado=$(curl --silent --show-error --proto '=https' --max-time 15 --output /dev/null --write-out '%{http_code}' \
             "${API_BASE_URL%/}/api/transactions/spending")
           test "$estado" = 401

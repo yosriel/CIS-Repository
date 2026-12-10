@@ -15,7 +15,7 @@ p=start(); deadline=time.monotonic()+20
 while time.monotonic()<deadline and not healthy():time.sleep(.1)
 assert healthy(),'API local no inició'
 liveness_with_db_down=status('health'); readiness_with_db_down=status('health/db')
-assert liveness_with_db_down==200 and readiness_with_db_down==500, 'health check no detectó la DB simulada'
+assert liveness_with_db_down==200 and readiness_with_db_down==503, 'health check no detectó la DB simulada'
 p.terminate();p.wait(timeout=5)
 down_detected=not healthy(); time.sleep(1); started=time.monotonic();p=start();deadline=started+20
 while time.monotonic()<deadline and not healthy():time.sleep(.1)
