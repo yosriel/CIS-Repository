@@ -75,9 +75,10 @@ describe("servicio de cuentas", () => {
 
   it("bloquea o desbloquea una tarjeta", async () => {
     accountFindUnique.mockResolvedValue(cuenta);
+    userFindUniqueOrThrow.mockResolvedValue({ email: "user@example.com" });
     accountUpdate.mockResolvedValue({ cardBlocked: true });
 
-    await expect(establecerBloqueoTarjeta("user-1", true)).resolves.toBe(true);
+    await expect(establecerBloqueoTarjeta("user-1", true, "123456")).resolves.toBe(true);
     expect(accountUpdate).toHaveBeenCalledWith(expect.objectContaining({ data: { cardBlocked: true } }));
   });
 

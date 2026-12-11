@@ -177,7 +177,7 @@ integracion("flujos bancarios por HTTP y PostgreSQL", () => {
     await request(app).post("/api/statements/send").set("Authorization", a.auth).send(body).expect(204);
     const envio = correoSimulado.mock.lastCall!;
     expect(envio[0]).toBe(emailA);
-    expect(envio[2]).not.toContain(body.password);
+    expect(envio[2]).not.toContain("12345678");
     const pdf = Buffer.from(envio[3]![0].content, "base64").toString("latin1");
     expect(pdf).toMatch(/^%PDF-1\.7/);
     expect(pdf).toContain("/AESV3");
