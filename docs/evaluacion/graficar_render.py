@@ -34,4 +34,6 @@ for ax, (key, title, unit, divisor, limit) in zip(axes.flat, panels):
     ax.xaxis.set_major_formatter(DateFormatter("%H:%M", tz=timezone.utc))
     ax.spines[["top", "right"]].set_visible(False)
 fig.suptitle("NovaBank · Recursos observados en Render", fontsize=16, fontweight="bold")
-fig.savefig(folder / "render-metricas.svg")
+output = folder / "render-metricas.svg"
+fig.savefig(output)
+output.write_text("\n".join(line.rstrip() for line in output.read_text().splitlines()) + "\n")
