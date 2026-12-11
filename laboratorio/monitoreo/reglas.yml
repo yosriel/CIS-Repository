@@ -1,0 +1,10 @@
+groups:
+  - name: disponibilidad
+    rules:
+      - alert: NovaBankNoDisponible
+        expr: probe_success{job="novabank"} == 0 or up{job="novabank"} == 0
+        for: 15s
+        labels:
+          severity: warning
+        annotations:
+          summary: 'Falló el chequeo de NovaBank en {{ $labels.instance }}'

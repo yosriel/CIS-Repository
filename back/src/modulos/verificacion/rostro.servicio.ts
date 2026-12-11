@@ -43,6 +43,29 @@ async function llamarComparacion(imagen1: EntradaImagen, imagen2: EntradaImagen)
 // umbral propio de Face++ de tasa de falsos positivos "1e-4", su barra
 // recomendada para casos de uso sensibles a la seguridad.
 export async function compareFaces(imagen1: EntradaImagen, imagen2: EntradaImagen): Promise<FaceCompareResult> {
+  if (env.isLab) {
+    if (!("base64" in imagen1) || !("base64" in imagen2)) {
+      throw new ErrorHttp(422, "El laboratorio solo admite imágenes locales");
+    }
+    const [first, second] = await Promise.all([
+      normalizarImagenFacial(imagen1.base64), normalizarImagenFacial(imagen2.base64),
+    ]);
+    const respuesta = await fetch(new URL("/compare", env.LAB_FACE_URL), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ first, second }),
+      signal: AbortSignal.timeout(8000),
+    }).catch(() => null);
+    if (respuesta?.status === 422) throw new ErrorHttp(422, "Se requiere un rostro claro por imagen");
+    if (!respuesta?.ok) throw new ErrorHttp(503, "El comparador local no está disponible");
+    const dato = await respuesta.json().catch(() => null) as FaceCompareResult | null;
+    if (!dato || typeof dato.matched !== "boolean" ||
+      !Number.isFinite(dato.confidence) || !Number.isFinite(dato.threshold)) {
+      throw new ErrorHttp(502, "Respuesta inválida del comparador local");
+    }
+    return dato;
+  }
+
   if (!env.FACEPP_API_KEY || !env.FACEPP_API_SECRET) {
     throw new ErrorHttp(503, "El servicio de verificación facial no está configurado");
   }
