@@ -150,10 +150,10 @@ export default function PantallaRegistro() {
       </View>
 
       <View style={{ marginTop: 22, gap: 15 }}>
-        <CampoTexto label={t('register.names')} icon="person" value={nombres} editable={true} onChangeText={setNombres} />
-        <CampoTexto label={t('register.firstLastName')} icon="badge" value={apellidoPaterno} editable={true} onChangeText={setApellidoPaterno}/>
-        <CampoTexto label={t('register.secondLastName')} icon="badge" value={apellidoMaterno} editable={true} onChangeText={setApellidoMaterno}/>
-        <CampoTexto label={t('register.dni')} icon="fingerprint" value={dni} editable={true} onChangeText={setDni}/>
+        <CampoTexto label={t('register.names')} icon="person" value={nombres} editable={false} />
+        <CampoTexto label={t('register.firstLastName')} icon="badge" value={apellidoPaterno} editable={false}/>
+        <CampoTexto label={t('register.secondLastName')} icon="badge" value={apellidoMaterno} editable={false}/>
+        <CampoTexto label={t('register.dni')} icon="fingerprint" value={dni} editable={false}/>
 
         <View>
           <CampoTexto

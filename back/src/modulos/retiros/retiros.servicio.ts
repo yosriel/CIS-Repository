@@ -3,7 +3,8 @@ import { Prisma, type Account, type Withdrawal } from "../../generado/prisma/cli
 import { ErrorHttp } from "../../intermediarios/manejadorErrores";
 import type { MetaSolicitud } from "../../libreria/metaSolicitud";
 import { prisma } from "../../libreria/prisma";
-import { bloquearCuenta, debitarConLimite } from "../seguridad/operaciones.servicio";
+import { bloquearCuenta, debitarConLimite, validarDisponibilidadOperacion } from "../seguridad/operaciones.servicio";
+import { solicitarOtpRetiro, verificarOtpRetiro } from "../verificacion/otp.servicio";
 
 const vigencia = 20 * 60 * 1000;
 
@@ -37,7 +38,22 @@ export async function actualizarReservasVencidas(cuenta: Account) {
   });
 }
 
-export async function crearRetiro(userId: string, amount: number, meta: MetaSolicitud) {
+async function prepararRetiro(userId: string, meta: MetaSolicitud) {
+  const cuenta = await prisma.account.findUnique({
+    where: { userId },
+    select: { cardBlocked: true, geoPeru: true, geoIntl: true, user: { select: { email: true } } },
+  });
+  if (!cuenta) throw new ErrorHttp(404, "Cuenta no encontrada");
+  validarDisponibilidadOperacion(cuenta, meta);
+  return cuenta.user.email;
+}
+
+export async function solicitarRetiro(userId: string, amount: number, meta: MetaSolicitud) {
+  await solicitarOtpRetiro(await prepararRetiro(userId, meta), amount);
+}
+
+export async function crearRetiro(userId: string, amount: number, otpCode: string, meta: MetaSolicitud) {
+  await verificarOtpRetiro(await prepararRetiro(userId, meta), otpCode, amount);
   return prisma.$transaction(async (tx) => {
     const ahora = new Date();
     const cuenta = await liberarVencidos(tx, await bloquearCuenta(tx, userId), ahora);
@@ -60,10 +76,11 @@ export async function cancelarRetiro(userId: string, id: string) {
   });
 }
 
-export async function renovarRetiro(userId: string, id: string) {
+export async function renovarRetiro(userId: string, id: string, meta: MetaSolicitud) {
   return prisma.$transaction(async (tx) => {
     const ahora = new Date();
     const cuenta = await bloquearCuenta(tx, userId);
+    validarDisponibilidadOperacion(cuenta, meta);
     const retiro = await tx.withdrawal.findUnique({ where: { id, userId, accountId: cuenta.id } });
     if (!retiro) throw new ErrorHttp(404, "Retiro no encontrado");
     if (retiro.cancelledAt || retiro.expiresAt <= ahora) throw new ErrorHttp(409, "El retiro ya no está vigente");

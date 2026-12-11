@@ -19,6 +19,8 @@ integracion("flujos bancarios por HTTP y PostgreSQL", () => {
   const emailA = `a-${sufijo}@example.test`;
   const emailB = `b-${sufijo}@example.test`;
   const emailNuevo = `nuevo-${sufijo}@example.test`;
+  const dniA = String(Number.parseInt(sufijo.slice(0, 8), 16) % 100_000_000).padStart(8, "0");
+  const dniB = String((Number(dniA) + 1) % 100_000_000).padStart(8, "0");
   const clave = "ClaveInicial1!";
   let a: { id: string; cuenta: string; auth: string };
   let b: { id: string; cuenta: string; auth: string };
@@ -29,6 +31,7 @@ integracion("flujos bancarios por HTTP y PostgreSQL", () => {
       data: {
         email,
         fullName: "Cuenta de prueba",
+        dni: inicial === "1" ? dniA : dniB,
         passwordHash: await bcrypt.hash(clave, 4),
         account: {
           create: {
@@ -144,11 +147,11 @@ integracion("flujos bancarios por HTTP y PostgreSQL", () => {
     await request(app).put("/api/security/limits").set("Authorization", a.auth).send(limites).expect(200);
     await request(app).post("/api/qr/pay").set("Authorization", a.auth).send({ merchant: "Prueba", amount: 10 }).expect(201);
 
-    const reservas = await Promise.all(Array.from({ length: 2 }, () =>
-      request(app).post("/api/withdrawals").set("Authorization", a.auth).send({ amount: 20 })
-    ));
-    expect(reservas.map((res) => res.status).sort()).toEqual([201, 422]);
-    const retiro = reservas.find((res) => res.status === 201)!.body;
+    const monto = { amount: 20 };
+    await request(app).post("/api/withdrawals/otp/request").set("Authorization", a.auth).send(monto).expect(204);
+    const otpCode = correoSimulado.mock.lastCall![2].match(/class="nb-digit">\d</g)!.map((casilla) => casilla.at(-2)).join("");
+    const { body: retiro } = await request(app).post("/api/withdrawals").set("Authorization", a.auth).send({ ...monto, otpCode }).expect(201);
+    await request(app).post("/api/withdrawals").set("Authorization", a.auth).send({ ...monto, otpCode }).expect(400);
     await request(app).post(`/api/withdrawals/${retiro.id}/cancel`).set("Authorization", b.auth).expect(404);
     await request(app).post(`/api/withdrawals/${retiro.id}/cancel`).set("Authorization", a.auth).expect(204);
     const saldo = await request(app).get("/api/account").set("Authorization", a.auth).expect(200);
@@ -172,12 +175,11 @@ integracion("flujos bancarios por HTTP y PostgreSQL", () => {
     expect(gastos.body).toMatchObject({ total: 70, count: 2, items: [{ category: "servicios", amount: 60, count: 1 }, { category: "qr", amount: 10, count: 1 }] });
 
     const fechaLima = new Date(Date.now() - 5 * 3_600_000);
-    const body = { month: fechaLima.getUTCMonth() + 1, year: fechaLima.getUTCFullYear(), password: "Clave-pdf-prueba-908!" };
-    await request(app).post("/api/statements/send").set("Authorization", a.auth).send({ ...body, password: "1234" }).expect(400);
+    const body = { month: fechaLima.getUTCMonth() + 1, year: fechaLima.getUTCFullYear() };
     await request(app).post("/api/statements/send").set("Authorization", a.auth).send(body).expect(204);
     const envio = correoSimulado.mock.lastCall!;
     expect(envio[0]).toBe(emailA);
-    expect(envio[2]).not.toContain(body.password);
+    expect(envio[2]).not.toContain(dniA);
     const pdf = Buffer.from(envio[3]![0].content, "base64").toString("latin1");
     expect(pdf).toMatch(/^%PDF-1\.7/);
     expect(pdf).toContain("/AESV3");

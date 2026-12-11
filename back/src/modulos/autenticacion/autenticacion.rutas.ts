@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { authLimiter, passwordResetLimiter } from "../../intermediarios/limiteTasa";
+import { authLimiter, passwordResetLimiter, profileLimiter } from "../../intermediarios/limiteTasa";
 import { asyncHandler } from "../../libreria/manejadorAsincrono";
 import { requerirAutenticacion } from "../../intermediarios/requerirAutenticacion";
 import {
@@ -11,6 +11,7 @@ import {
   manejadorSolicitarRestablecerContrasena,
   manejadorRefrescar,
   manejadorRegistro,
+  manejadorVerificarContrasena,
 } from "./autenticacion.controlador";
 
 export const authRouter = Router();
@@ -18,6 +19,7 @@ export const authRouter = Router();
 authRouter.post("/register", authLimiter, asyncHandler(manejadorRegistro));
 authRouter.post("/login", authLimiter, asyncHandler(manejadorLogin));
 authRouter.post("/face-login", authLimiter, asyncHandler(manejadorLoginFacial));
+authRouter.post("/reauth", requerirAutenticacion, profileLimiter, asyncHandler(manejadorVerificarContrasena));
 authRouter.post("/password-reset/request", passwordResetLimiter, asyncHandler(manejadorSolicitarRestablecerContrasena));
 authRouter.post("/password-reset/confirm", authLimiter, asyncHandler(manejadorConfirmarRestablecerContrasena));
 authRouter.post("/refresh", authLimiter, asyncHandler(manejadorRefrescar));

@@ -34,8 +34,21 @@ npm audit
 
 El APK de depuración se genera en `android/app/build/outputs/apk/debug/app-debug.apk`. Las carpetas nativas se regeneran desde la configuración Expo.
 
-Para el APK distribuible, configura `EXPO_PUBLIC_API_URL` en el entorno `production` de EAS con la URL HTTPS del backend actualizado. Usa `npx eas-cli build --platform android --profile production` con la clave de firma del proyecto. El perfil valida la URL antes de compilar. Comprueba en un dispositivo físico que el servicio responda desde otra red y que el APK pueda iniciar sesión, recibir OTP de correo y completar los flujos con los proveedores configurados.
+Para generar el APK de distribución en Linux, instala Android Build Tools 36.0.0 y configura el JDK 21, `ANDROID_HOME`, la URL HTTPS del backend en `EXPO_PUBLIC_API_URL` y la clave de firma CIS fuera del repositorio. El almacén PKCS#12 y su archivo de contraseña deben estar en `~/.config/novabank-cis/android-signing/` como `cis-release.p12` y `cis-release.pass` (permisos `600`). También puedes definir `NOVABANK_SIGNING_DIR` para usar otra ruta.
 
-Para probar los flujos desde la aplicación, usa una cuenta de desarrollo. En Transferir puedes registrar, editar y eliminar contactos. En Servicios puedes buscar un proveedor, consultar el suministro de prueba `10000001`, pagar y cambiar la suspensión. Desde Inicio, abre Ver historial para filtrar el historial y abrir el desglose de gastos. En Perfil encuentras los límites, el geocontrol, el estado de cuenta con contraseña elegida y los cambios de datos con confirmación por correo.
+```bash
+export EXPO_PUBLIC_API_URL=https://api.example.org
+npm run build:release
+```
+
+El script compila con Gradle, aplica la firma CIS y valida el certificado, la alineación, el paquete y la versión. Deja el APK en `dist/NovaBank-CIS-<versión>-firma-CIS.apk`; nunca copies la clave ni la contraseña al repositorio. Para EAS, configura `EXPO_PUBLIC_API_URL` en el entorno `production` y conserva allí las credenciales de firma administradas por EAS. El perfil valida la URL antes de compilar.
+
+Para los flujos de demostración, usa una cuenta de desarrollo. En **Transferir**, completa el formulario y concede acceso a la ubicación en primer plano antes del OTP. La posición se usa en el teléfono. El servidor aplica el geocontrol por país de la IP.
+
+En **Servicios**, abre un proveedor y pulsa **Usar código de prueba 10000002**. Antes del cobro, confirma con Face ID si está configurado o con tu contraseña. El recibo incluye un botón para volver al inicio. En **Retiro sin tarjeta**, elige el monto y confirma el OTP del correo antes de reservar saldo. En **Pago de tarjeta**, carga S/ 90 de deuda ficticia si la opción está disponible y confirma el pago con Face ID o contraseña. La carga está disponible una vez por cuenta.
+
+En **Tarjeta**, bloquear, desbloquear y reportar robo o pérdida requiere el OTP enviado al correo. El bloqueo deshabilita CVV, límites, geocontrol y reporte. Los comprobantes de transferencia, servicios, QR y tarjeta comparten el diseño nativo adaptativo, muestran referencias reales cuando están disponibles y permiten compartir y volver al inicio. En **Perfil** puedes enviar el estado de cuenta. El PDF se protege con el DNI e incluye saldos de apertura y cierre para comparar con el saldo disponible de la app.
 
 Durante el alta, el APK lee el documento en el equipo y permite corregir los nombres. Si el servidor tiene Decolecta activo, compara esos datos después de comprobar el OTP de registro.
+
+En la pantalla del reverso el DNI azul conserva la lectura automática del código. Con DNI electrónico, muestra las líneas de letras y números de la parte inferior y pulsa **Leer reverso**. La cámara toma una captura para leer la zona MRZ en el equipo. La app coteja el número con el del frente y libera el archivo temporal al terminar la lectura. [Versiones del DNIe en Reniec](https://identidad.reniec.gob.pe/es/tramites-y-servicios1) · [Especificación TD1 de la OACI](https://www.icao.int/publications/Documents/9303_p5_cons_en.pdf#page=27).

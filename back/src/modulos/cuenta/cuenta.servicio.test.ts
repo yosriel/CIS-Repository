@@ -1,12 +1,13 @@
 const accountCreate = jest.fn();
 const accountFindUnique = jest.fn();
+const accountFindUniqueOrThrow = jest.fn();
 const accountUpdate = jest.fn();
 const userFindUniqueOrThrow = jest.fn();
 const transaction = jest.fn();
 
 jest.mock("../../libreria/prisma", () => ({
   prisma: {
-    account: { create: accountCreate, findUnique: accountFindUnique, update: accountUpdate },
+    account: { create: accountCreate, findUnique: accountFindUnique, findUniqueOrThrow: accountFindUniqueOrThrow, update: accountUpdate },
     user: { findUniqueOrThrow: userFindUniqueOrThrow },
     $transaction: transaction,
   },
@@ -75,9 +76,10 @@ describe("servicio de cuentas", () => {
 
   it("bloquea o desbloquea una tarjeta", async () => {
     accountFindUnique.mockResolvedValue(cuenta);
+    userFindUniqueOrThrow.mockResolvedValue({ email: "user@example.com" });
     accountUpdate.mockResolvedValue({ cardBlocked: true });
 
-    await expect(establecerBloqueoTarjeta("user-1", true)).resolves.toBe(true);
+    await expect(establecerBloqueoTarjeta("user-1", true, "123456")).resolves.toBe(true);
     expect(accountUpdate).toHaveBeenCalledWith(expect.objectContaining({ data: { cardBlocked: true } }));
   });
 
@@ -91,6 +93,7 @@ describe("servicio de cuentas", () => {
   it("revela el CVV después de verificar el OTP", async () => {
     userFindUniqueOrThrow.mockResolvedValue({ email: "user@example.com" });
     accountFindUnique.mockResolvedValue(cuenta);
+    accountFindUniqueOrThrow.mockResolvedValue(cuenta);
 
     await expect(revelarCvv("user-1", "123456")).resolves.toEqual({ cvv: "123" });
   });

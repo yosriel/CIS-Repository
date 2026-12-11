@@ -1,6 +1,6 @@
 /* istanbul ignore file -- hojas CVV/bloqueo parcialmente cubiertas; OTP TextInput opaco inestable en Jest */
-import React, { useRef, useState } from 'react';
-import { Pressable, Text, TextInput, View } from 'react-native';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Alert, Pressable, Text, TextInput, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useNavigation } from '@react-navigation/native';
 import Pantalla from '../../componentes/Pantalla';
@@ -17,13 +17,13 @@ export default function PantallaTarjeta() {
   const nav = useNavigation<any>();
   const { tema } = usarTema();
   const { t } = usarIdioma();
-  const { usuario, tarjetaBloqueada, solicitarBloqueoTarjeta, solicitarOtpPerfil, revelarCvv } = usarEstadoApp();
+  const { usuario, tarjetaBloqueada, solicitarBloqueoTarjeta, solicitarOtpPerfil, revelarCvv, reportarTarjeta } = usarEstadoApp();
 
   const CONTROLES = [
     { key: 'pin', icon: 'pin', label: t('card.controlPinLabel'), desc: t('card.controlPinDesc') },
     { key: 'cvv', icon: 'visibility', label: t('card.controlCvvLabel'), desc: t('card.controlCvvDesc') },
     { key: 'limits', icon: 'place', label: t('card.controlLimitsLabel'), desc: t('card.controlLimitsDesc'), go: 'Limits' as const },
-    { key: 'report', icon: 'report', label: t('card.controlReportLabel'), desc: t('card.controlReportDesc'), go: 'Security' as const },
+    { key: 'report', icon: 'report', label: t('card.controlReportLabel'), desc: t('card.controlReportDesc') },
   ];
   const [confirmarAbierto, setConfirmarAbierto] = useState(false);
   const [pinAbierto, setPinAbierto] = useState(false);
@@ -33,26 +33,87 @@ export default function PantallaTarjeta() {
   const [errorCvv, setErrorCvv] = useState<string | null>(null);
   const [enviandoCvv, setEnviandoCvv] = useState(false);
   const [verificandoCvv, setVerificandoCvv] = useState(false);
+  const [actualizando, setActualizando] = useState(false);
+  const [errorTarjeta, setErrorTarjeta] = useState<string | null>(null);
+  const [codigoBloqueo, setCodigoBloqueo] = useState('');
+  const [accionBloqueo, setAccionBloqueo] = useState<boolean | null>(null);
   const refEntradaCvv = useRef<TextInput>(null);
+  const sesionCvv = useRef(0);
+
+  const cerrarCvv = useCallback(() => {
+    sesionCvv.current += 1;
+    setPasoCvv('closed');
+    setCodigoCvv('');
+    setValorCvv('');
+    setErrorCvv(null);
+    setEnviandoCvv(false);
+    setVerificandoCvv(false);
+  }, []);
+
+  useEffect(() => {
+    if (tarjetaBloqueada) cerrarCvv();
+  }, [cerrarCvv, tarjetaBloqueada]);
+
+  const actualizarTarjeta = async (accion: () => Promise<{ ok: true } | { ok: false; message: string }>) => {
+    if (actualizando) return;
+    setActualizando(true);
+    setErrorTarjeta(null);
+    cerrarCvv();
+    try {
+      const resultado = await accion();
+      if (!resultado.ok) setErrorTarjeta(resultado.message);
+    } finally {
+      setActualizando(false);
+    }
+  };
+
+  const pedirCodigoBloqueo = async (bloquear: boolean) => {
+    setErrorTarjeta(null);
+    setCodigoBloqueo('');
+    setAccionBloqueo(bloquear);
+    const resultado = await solicitarOtpPerfil();
+    if (!resultado.ok) setErrorTarjeta(resultado.message);
+  };
+
+  const confirmarBloqueo = async () => {
+    if (accionBloqueo === null || codigoBloqueo.length !== 6) return;
+    await actualizarTarjeta(async () => {
+      const resultado = await solicitarBloqueoTarjeta(accionBloqueo, codigoBloqueo);
+      if (resultado.ok) setAccionBloqueo(null);
+      return resultado;
+    });
+  };
 
   const abrirControl = async (clave: string) => {
+    if (tarjetaBloqueada && clave !== 'pin') return;
     if (clave === 'pin') setPinAbierto(true);
+    if (clave === 'report') {
+      Alert.alert(t('card.controlReportLabel'), t('card.reportConfirm'), [
+        { text: t('card.cancel'), style: 'cancel' },
+        { text: t('card.reportLoss'), onPress: () => actualizarTarjeta(() => reportarTarjeta('loss')) },
+        { text: t('card.reportTheft'), style: 'destructive', onPress: () => actualizarTarjeta(() => reportarTarjeta('theft')) },
+      ]);
+    }
     if (clave === 'cvv') {
+      const sesion = ++sesionCvv.current;
       setCodigoCvv('');
       setErrorCvv(null);
       setPasoCvv('otp');
       setEnviandoCvv(true);
       const resultado = await solicitarOtpPerfil();
+      if (sesion !== sesionCvv.current) return;
       setEnviandoCvv(false);
       if (!resultado.ok) setErrorCvv(resultado.message);
     }
   };
 
   const enviarCvv = async (v: string) => {
-    if (v.length !== 6 || verificandoCvv) return;
+    if (v.length !== 6 || verificandoCvv || enviandoCvv || tarjetaBloqueada) return;
+    const sesion = sesionCvv.current;
     setVerificandoCvv(true);
     setErrorCvv(null);
     const resultado = await revelarCvv(v);
+    if (sesion !== sesionCvv.current) return;
     setVerificandoCvv(false);
     if (!resultado.ok) {
       setErrorCvv(resultado.message);
@@ -104,17 +165,35 @@ export default function PantallaTarjeta() {
             {tarjetaBloqueada ? t('card.blockedDesc') : t('card.unblockedDesc')}
           </Text>
         </View>
-        <Interruptor value={tarjetaBloqueada} onChange={(siguiente) => (siguiente ? setConfirmarAbierto(true) : solicitarBloqueoTarjeta(false))} />
+        <Interruptor value={tarjetaBloqueada} onChange={(siguiente) => {
+          if (actualizando) return;
+          pedirCodigoBloqueo(siguiente);
+        }} />
       </View>
+      {errorTarjeta && <Text accessibilityRole="alert" style={{ marginTop: 8, color: tema.rojo }}>{errorTarjeta}</Text>}
+      {accionBloqueo !== null && (
+        <View style={{ marginTop: 14, padding: 16, borderRadius: 16, backgroundColor: tema.superficie, gap: 10 }}>
+          <Text style={{ color: tema.tinta }}>{t('card.blockOtpDescription')}</Text>
+          <TextInput value={codigoBloqueo} onChangeText={(v) => setCodigoBloqueo(v.replace(/\D/g, '').slice(0, 6))} keyboardType="number-pad" maxLength={6} placeholder={t('card.blockOtpLabel')} style={{ borderWidth: 1, borderColor: tema.linea, borderRadius: 12, padding: 12, color: tema.tinta }} />
+          <BotonPrimario disabled={codigoBloqueo.length !== 6 || actualizando} label={t(accionBloqueo ? 'card.confirmBlock' : 'card.confirmUnblock')} onPress={confirmarBloqueo} />
+          <BotonFantasma label={t('card.cancel')} onPress={() => { setAccionBloqueo(null); setCodigoBloqueo(''); }} />
+        </View>
+      )}
 
       <View style={{ marginTop: 16, borderRadius: 20, backgroundColor: tema.superficie, borderWidth: 1, borderColor: tema.linea, paddingHorizontal: 14 }}>
-        {CONTROLES.map((control, i) => (
+        {CONTROLES.map((control, i) => {
+          const deshabilitado = control.key !== 'pin' && (tarjetaBloqueada || actualizando);
+          return (
           <Pressable
             key={control.key}
+            accessibilityRole="button"
+            accessibilityState={{ disabled: deshabilitado }}
+            disabled={deshabilitado}
             onPress={() => (control.go ? nav.navigate(control.go) : abrirControl(control.key))}
             style={({ pressed }) => [
               { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 13, paddingHorizontal: 6, marginHorizontal: -6, borderRadius: 12, borderBottomWidth: i < CONTROLES.length - 1 ? 1 : 0, borderBottomColor: tema.linea },
               pressed && { backgroundColor: tema.matiz },
+              deshabilitado && { opacity: 0.55 },
             ]}
           >
             <View style={{ width: 38, height: 38, borderRadius: 12, backgroundColor: tema.fondo, alignItems: 'center', justifyContent: 'center' }}>
@@ -122,11 +201,12 @@ export default function PantallaTarjeta() {
             </View>
             <View style={{ flex: 1 }}>
               <Text style={{ fontFamily: fuentes.bodyBold, fontSize: 13, color: tema.tinta }}>{control.label}</Text>
-              <Text style={{ marginTop: 2, fontFamily: fuentes.body, fontSize: 11, color: tema.suave }}>{control.desc}</Text>
+              <Text style={{ marginTop: 2, fontFamily: fuentes.body, fontSize: 11, color: tema.suave }}>{deshabilitado && tarjetaBloqueada ? t('card.actionsBlocked') : control.desc}</Text>
             </View>
             <Icono name="chevron_right" size={18} color="#A6B1BD" />
           </Pressable>
-        ))}
+          );
+        })}
       </View>
 
       <HojaInferior visible={confirmarAbierto} onClose={() => setConfirmarAbierto(false)}>
@@ -139,10 +219,7 @@ export default function PantallaTarjeta() {
         </Text>
         <BotonPeligro
           label={t('card.yesBlock')}
-          onPress={() => {
-            solicitarBloqueoTarjeta(true);
-            setConfirmarAbierto(false);
-          }}
+          onPress={() => { setConfirmarAbierto(false); pedirCodigoBloqueo(true); }}
           style={{ marginTop: 22 }}
         />
         <BotonFantasma label={t('card.cancel')} onPress={() => setConfirmarAbierto(false)} style={{ marginTop: 10 }} />
@@ -160,12 +237,9 @@ export default function PantallaTarjeta() {
       </HojaInferior>
 
       <HojaInferior
-        visible={pasoCvv !== 'closed'}
+        visible={!tarjetaBloqueada && pasoCvv !== 'closed'}
         onShow={() => refEntradaCvv.current?.focus()}
-        onClose={() => {
-          setPasoCvv('closed');
-          setCodigoCvv('');
-        }}
+        onClose={cerrarCvv}
       >
         {pasoCvv === 'otp' && (
           <View>
@@ -180,6 +254,7 @@ export default function PantallaTarjeta() {
                 value={codigoCvv}
                 keyboardType="number-pad"
                 maxLength={6}
+                editable={!verificandoCvv && !enviandoCvv}
                 onChangeText={(v) => {
                   const digitos = v.replace(/\D/g, '').slice(0, 6);
                   setCodigoCvv(digitos);
@@ -208,7 +283,7 @@ export default function PantallaTarjeta() {
             <Text style={{ marginTop: 14, fontFamily: fuentes.body, fontSize: 12, color: tema.suave, letterSpacing: 1 }}>{t('card.cvvOf', { last4: usuario.cardNumber.slice(-4) })}</Text>
             <Text style={{ marginTop: 8, fontFamily: fuentes.heading, fontSize: 34, letterSpacing: 6, color: tema.tinta }}>{valorCvv}</Text>
             <Text style={{ marginTop: 10, textAlign: 'center', fontFamily: fuentes.body, fontSize: 11.5, color: tema.suave }}>{t('card.cvvHides')}</Text>
-            <BotonPrimario label={t('card.done')} onPress={() => setPasoCvv('closed')} style={{ marginTop: 18, width: '100%' }} />
+            <BotonPrimario label={t('card.done')} onPress={cerrarCvv} style={{ marginTop: 18, width: '100%' }} />
           </View>
         )}
       </HojaInferior>

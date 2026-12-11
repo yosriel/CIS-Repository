@@ -77,3 +77,9 @@ La restauración desde Neon muestra recuperación de una copia consistente en el
 Cloudinary Free quedó conectado a Render en el despliegue `dep-dce2kprncjis73aat8u0`. La prueba HTTPS usó un retrato y una cuenta ficticios, con el correo controlado autorizado por su titular. La API respondió 204 al envío y la verificación del OTP, 201 al registro y 200 al ingreso facial y la consulta de cuenta. Brevo confirmó la entrega del estado de cuenta con un archivo adjunto. Se retiraron la cuenta y las referencias generadas para la prueba. [Evidencia de la integración](integracion-cloudinary-brevo.json).
 
 Para habilitar Decolecta, el APK 1.0.3 conserva la captura local del documento. El backend restringe la consulta del proveedor al registro con OTP válido y compara los nombres ingresados. La consulta directa queda disponible para documentos ficticios en Docker. Este cambio elimina el envío de datos del documento a los registros del APK.
+
+## Activación de Decolecta y captura de DNIe
+
+La configuración de Decolecta quedó activa en Render con `dep-dce3iq8473hc73b45n5g`. La consulta pública directa de DNI devolvió 404 y un intento de alta con OTP inválido devolvió 400. El APK firmado 1.0.3 se instaló en un teléfono Android 11. La verificación breve de disponibilidad tras la activación completó 20 de 20 solicitudes, con p95 de 270,6 ms. [Resultados](activacion-decolecta.json).
+
+La prueba en teléfono detectó que el DNIe avanzaba después del frente y se quedaba en el reverso. La versión 1.0.4 incorpora **Leer reverso** para leer la MRZ en el dispositivo y cotejar su número con el del frente. Los casos controlados cubrieron una lectura coincidente, un documento distinto y dígitos de control inválidos. La confirmación con el DNIe físico queda a cargo del titular. [Instrucciones de captura](../../../front/README.md) · [Versión 3.0 según Reniec](https://identidad.reniec.gob.pe/es/tramites-y-servicios1).

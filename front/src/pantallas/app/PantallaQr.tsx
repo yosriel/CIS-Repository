@@ -1,6 +1,6 @@
 /* istanbul ignore file -- escaneo cámara/galería; handlers nativos fuera del alcance unitario estable */
 import React, { useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Share, StyleSheet, Text, View } from 'react-native';
 import { CameraView, scanFromURLAsync, useCameraPermissions } from 'expo-camera';
 import * as ImagePicker from 'expo-image-picker';
 import QRCode from 'react-native-qrcode-svg';
@@ -16,21 +16,36 @@ import { fuentes } from '../../tema/estilos';
 import { dinero } from '../../libreria/formato';
 import { usarEstadoApp } from '../../estado/ContextoEstadoApp';
 import { usarIdioma } from '../../i18n/ContextoIdioma';
+import { usarAutorizacionPago } from '../../estado/usarAutorizacionPago';
+import { usarBarraNavegacion } from '../../navegacion/ContextoBarra';
+import ComprobantePago from '../../componentes/ComprobantePago';
+import Pantalla from '../../componentes/Pantalla';
+import { usarTema } from '../../tema/ContextoTema';
+import { fechaHoraComprobante } from '../../libreria/formato';
+import type { QrPaymentReceipt } from '../../libreria/api';
 
 export default function PantallaQr() {
   const nav = useNavigation();
-  const { t } = usarIdioma();
+  const { t, language } = usarIdioma();
+  const { tema } = usarTema();
   const { usuario, disponible, pagarQr, transacciones } = usarEstadoApp();
+  const { solicitar: autorizarPago, dialogo: dialogoAutorizacion } = usarAutorizacionPago();
+  const mostrarBarra = usarBarraNavegacion();
   const [pestana, setPestana] = useState<'scan' | 'mine'>('scan');
   const [permiso, solicitarPermiso] = useCameraPermissions();
   const [escaneado, setEscaneado] = useState<string | null>(null);
   const [monto, setMonto] = useState('');
   const [listo, setListo] = useState(false);
+  const [comprobante, setComprobante] = useState<QrPaymentReceipt | null>(null);
   const [pagando, setPagando] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [errorGaleria, setErrorGaleria] = useState<string | null>(null);
   const [seleccionandoImagen, setSeleccionandoImagen] = useState(false);
   const bloqueado = useRef(false);
+  React.useEffect(() => {
+    mostrarBarra(!listo);
+    return () => mostrarBarra(true);
+  }, [mostrarBarra, listo]);
 
   const pagosQr = transacciones.filter((tx) => tx.category === 'qr').slice(0, 4);
 
@@ -70,6 +85,7 @@ export default function PantallaQr() {
     setEscaneado(null);
     setMonto('');
     setListo(false);
+    setComprobante(null);
     setError(null);
     setErrorGaleria(null);
     bloqueado.current = false;
@@ -80,16 +96,46 @@ export default function PantallaQr() {
 
   const enviar = async () => {
     if (pagando) return;
-    setPagando(true);
-    setError(null);
-    const resultado = await pagarQr(nombreComercio || t('qr.merchant'), montoNum);
-    setPagando(false);
-    if (!resultado.ok) {
-      setError(resultado.message);
-      return;
-    }
-    setListo(true);
+    await autorizarPago(async () => {
+      setPagando(true);
+      setError(null);
+      const resultado = await pagarQr(nombreComercio || t('qr.merchant'), montoNum);
+      setPagando(false);
+      if (!resultado.ok) {
+        setError(resultado.message);
+        return;
+      }
+      setComprobante(resultado.receipt);
+      setListo(true);
+    });
   };
+
+  if (listo && comprobante) {
+    const mensaje = t('payment.qrMessage', { merchant: comprobante.merchant });
+    const compartir = () => Share.share({ message: `${t('payment.qrHeadline')} · ${dinero(comprobante.amount)}\n${mensaje}\n${t('payment.reference')}: NV-${comprobante.transactionId.toUpperCase()}` }).catch(() => {});
+    return (
+      <Pantalla bg={tema.fondo}>
+        <View style={{ paddingTop: 10, paddingBottom: 18 }}>
+          <ComprobantePago
+            status={t('qr.paymentDone')}
+            headline={t('payment.qrHeadline')}
+            entity={comprobante.merchant}
+            amount={dinero(comprobante.amount)}
+            subtitle={mensaje}
+            typeLabel={t('payment.qrType')}
+            icon="qr_code_2"
+            details={[
+              { label: t('payment.dateTime'), value: fechaHoraComprobante(comprobante.createdAt, language) },
+              { label: t('payment.method'), value: t('payment.novaAccount') },
+              { label: t('payment.reference'), value: `NV-${comprobante.transactionId.toUpperCase()}`, monospaced: true },
+            ]}
+          />
+          <BotonFantasma label={t('payment.shareReceipt')} icon="share" onPress={compartir} style={{ marginTop: 16, width: '100%', height: 50 }} />
+          <BotonPrimario label={t('services.backHome')} onPress={() => nav.navigate('Main' as never)} style={{ marginTop: 10, width: '100%', height: 50 }} />
+        </View>
+      </Pantalla>
+    );
+  }
 
   return (
     <View style={{ flex: 1, backgroundColor: '#0F1A26' }}>
@@ -217,10 +263,11 @@ export default function PantallaQr() {
             </View>
             <Text style={{ marginTop: 16, fontFamily: fuentes.heading, fontSize: 19 }}>{t('qr.paymentDone')}</Text>
             <Text style={{ marginTop: 6, fontFamily: fuentes.body, fontSize: 12.5, color: '#5F6B78' }}>{t('qr.amountSent', { amount: dinero(montoNum) })}</Text>
-            <BotonPrimario label={t('qr.done')} onPress={cerrarHoja} style={{ marginTop: 18, width: '100%' }} />
+            <BotonPrimario label={t('services.backHome')} onPress={() => nav.navigate('Main' as never)} style={{ marginTop: 18, width: '100%' }} />
           </View>
         ) : null}
       </HojaInferior>
+      {dialogoAutorizacion}
     </View>
   );
 }

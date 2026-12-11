@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Text, View } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { Share, Text, View } from 'react-native';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import Pantalla from '../../componentes/Pantalla';
@@ -9,11 +9,14 @@ import { BotonFantasma, BotonDorado, BotonPrimario } from '../../componentes/Bot
 import Icono from '../../componentes/Icono';
 import { usarTema } from '../../tema/ContextoTema';
 import { fuentes } from '../../tema/estilos';
-import { dinero } from '../../libreria/formato';
+import { dinero, fechaHoraComprobante } from '../../libreria/formato';
 import { usarEstadoApp } from '../../estado/ContextoEstadoApp';
 import { ListaParametrosRaiz } from '../../navegacion/tipos';
 import { ServiceBill } from '../../estado/tipos';
 import { usarIdioma } from '../../i18n/ContextoIdioma';
+import { usarAutorizacionPago } from '../../estado/usarAutorizacionPago';
+import { usarBarraNavegacion } from '../../navegacion/ContextoBarra';
+import ComprobantePago from '../../componentes/ComprobantePago';
 
 type Ruta = RouteProp<ListaParametrosRaiz, 'ServiceLookup'>;
 
@@ -21,9 +24,12 @@ export default function PantallaConsultaServicio() {
   const nav = useNavigation<NativeStackNavigationProp<ListaParametrosRaiz>>();
   const { params } = useRoute<Ruta>();
   const { biller } = params;
+  const codigoDemo = biller.demoSupplyNumber;
   const { tema } = usarTema();
-  const { t } = usarIdioma();
+  const { t, language } = usarIdioma();
   const { disponible, afiliarServicio, pagarRecibo } = usarEstadoApp();
+  const { solicitar: autorizarPago, dialogo: dialogoAutorizacion } = usarAutorizacionPago();
+  const mostrarBarra = usarBarraNavegacion();
 
   const [numeroSuministro, setNumeroSuministro] = useState('');
   const [cargando, setCargando] = useState(false);
@@ -31,12 +37,18 @@ export default function PantallaConsultaServicio() {
   const [recibo, setRecibo] = useState<ServiceBill | null>(null);
   const [pagando, setPagando] = useState(false);
   const [pagado, setPagado] = useState(false);
+  const [datosPago, setDatosPago] = useState<{ transactionId?: string; createdAt?: string } | null>(null);
 
-  const consultar = async () => {
-    if (cargando || !numeroSuministro.trim()) return;
+  useEffect(() => {
+    mostrarBarra(!pagado);
+    return () => mostrarBarra(true);
+  }, [mostrarBarra, pagado]);
+
+  const consultar = async (suministro = numeroSuministro) => {
+    if (cargando || !suministro.trim()) return;
     setCargando(true);
     setError(null);
-    const resultado = await afiliarServicio(biller.key, numeroSuministro.trim());
+    const resultado = await afiliarServicio(biller.key, suministro.trim());
     setCargando(false);
     if (!resultado.ok) {
       setError(resultado.message);
@@ -47,29 +59,45 @@ export default function PantallaConsultaServicio() {
 
   const enviarPago = async () => {
     if (!recibo || pagando) return;
-    setPagando(true);
-    setError(null);
-    const resultado = await pagarRecibo(recibo.id);
-    setPagando(false);
-    if (!resultado.ok) {
-      setError(resultado.message);
-      return;
-    }
-    setPagado(true);
+    await autorizarPago(async () => {
+      setPagando(true);
+      setError(null);
+      const resultado = await pagarRecibo(recibo.id);
+      setPagando(false);
+      if (!resultado.ok) {
+        setError(resultado.message);
+        return;
+      }
+      setDatosPago(resultado.receipt);
+      setPagado(true);
+    });
   };
 
   if (recibo && pagado) {
+    const mensaje = t('payment.serviceMessage', { name: recibo.name });
+    const compartir = () => Share.share({ message: `${t('payment.serviceHeadline')} · ${dinero(recibo.amount)}\n${mensaje}${datosPago?.transactionId ? `\n${t('payment.reference')}: NV-${datosPago.transactionId.toUpperCase()}` : ''}` }).catch(() => {});
     return (
       <Pantalla bg={tema.fondo}>
-        <View style={{ alignItems: 'center', paddingTop: 70 }}>
-          <View style={{ width: 82, height: 82, borderRadius: 41, backgroundColor: tema.fondoOk, alignItems: 'center', justifyContent: 'center' }}>
-            <Icono name="check" size={44} color={tema.verde} />
-          </View>
-          <Text style={{ marginTop: 22, fontFamily: fuentes.heading, fontSize: 24, letterSpacing: -0.8, color: tema.tinta }}>{t('services.receiptPaid')}</Text>
-          <Text style={{ marginTop: 9, textAlign: 'center', fontFamily: fuentes.body, fontSize: 13.5, lineHeight: 19, color: tema.medio }}>
-            {t('services.receiptPaidBody', { name: recibo.name, amount: dinero(recibo.amount) })}
-          </Text>
-          <BotonFantasma label={t('serviceLookup.backToServices')} onPress={() => nav.navigate('Services')} style={{ marginTop: 24, width: 240 }} />
+        <View style={{ paddingTop: 10, paddingBottom: 18 }}>
+          <ComprobantePago
+            status={t('services.receiptPaid')}
+            headline={t('payment.serviceHeadline')}
+            entity={recibo.name}
+            amount={dinero(recibo.amount)}
+            subtitle={mensaje}
+            typeLabel={t('payment.serviceType')}
+            icon="receipt_long"
+            details={[
+              { label: t('payment.contract'), value: recibo.supplyNumber, monospaced: true },
+              { label: t('services.period'), value: recibo.period },
+              ...(datosPago?.createdAt ? [{ label: t('payment.dateTime'), value: fechaHoraComprobante(datosPago.createdAt, language) }] : []),
+              ...(datosPago?.transactionId ? [{ label: t('payment.reference'), value: `NV-${datosPago.transactionId.toUpperCase()}`, monospaced: true }] : []),
+              { label: t('payment.method'), value: t('payment.novaAccount') },
+            ]}
+          />
+          <Text style={{ marginTop: 10, textAlign: 'center', color: tema.medio }}>{t('serviceLookup.balance', { amount: dinero(disponible) })}</Text>
+          <BotonFantasma label={t('payment.shareReceipt')} icon="share" onPress={compartir} style={{ marginTop: 14, width: '100%', height: 50 }} />
+          <BotonPrimario label={t('services.backHome')} onPress={() => nav.navigate('Main' as never)} style={{ marginTop: 10, width: '100%', height: 50 }} />
         </View>
       </Pantalla>
     );
@@ -101,9 +129,20 @@ export default function PantallaConsultaServicio() {
           <BotonPrimario
             label={cargando ? t('serviceLookup.checking') : t('serviceLookup.check')}
             disabled={!numeroSuministro.trim() || cargando}
-            onPress={consultar}
+            onPress={() => consultar()}
             style={{ marginTop: 16 }}
           />
+          {codigoDemo && (
+            <BotonFantasma
+              label={t('serviceLookup.useDemoCode', { code: codigoDemo })}
+              disabled={cargando}
+              onPress={() => {
+                setNumeroSuministro(codigoDemo);
+                consultar(codigoDemo);
+              }}
+              style={{ marginTop: 8 }}
+            />
+          )}
         </View>
       ) : recibo.paid ? (
         <View style={{ marginTop: 22, borderRadius: 22, backgroundColor: tema.superficie, borderWidth: 1, borderColor: tema.linea, padding: 22, alignItems: 'center' }}>
@@ -114,7 +153,7 @@ export default function PantallaConsultaServicio() {
           <Text style={{ marginTop: 6, textAlign: 'center', fontFamily: fuentes.body, fontSize: 12.5, lineHeight: 18, color: tema.suave }}>
             {t('serviceLookup.upToDateBody', { supply: recibo.supplyNumber })}
           </Text>
-          <BotonFantasma label={t('serviceLookup.backToServices')} onPress={() => nav.navigate('Services')} style={{ marginTop: 18, width: 220 }} />
+          <BotonFantasma label={t('serviceLookup.backToServices')} onPress={() => nav.navigate('Services')} style={{ marginTop: 18, width: '100%' }} />
         </View>
       ) : (
         <View style={{ marginTop: 22 }}>
@@ -148,6 +187,7 @@ export default function PantallaConsultaServicio() {
           />
         </View>
       )}
+      {dialogoAutorizacion}
     </Pantalla>
   );
 }

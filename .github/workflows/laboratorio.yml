@@ -23,6 +23,18 @@ jobs:
       - name: Iniciar Docker Compose
         run: |
           python3 laboratorio/preparar.py
+          for intento in 1 2 3 4 5; do
+            if docker compose --env-file .env.laboratorio pull; then
+              break
+            fi
+            if [[ "$intento" == 5 ]]; then
+              echo "No se pudieron descargar las imágenes del laboratorio tras 5 intentos." >&2
+              exit 1
+            fi
+            espera=$((intento * 10))
+            echo "Falló la descarga de imágenes; reintento en ${espera}s (${intento}/5)."
+            sleep "$espera"
+          done
           docker compose --env-file .env.laboratorio up --build -d --wait --wait-timeout 150
       - name: Probar registro, correo, pagos y recuperación
         run: |

@@ -8,6 +8,13 @@ export function mmss(segundosTotales: number) {
   return `${minutos}:${String(segundos).padStart(2, '0')}`;
 }
 
+export function fechaHoraComprobante(iso: string, language: string) {
+  return new Intl.DateTimeFormat(language === 'en' ? 'en-US' : 'es-PE', {
+    day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit',
+    timeZone: 'America/Lima',
+  }).format(new Date(iso));
+}
+
 export function enmascararCorreo(correo: string) {
   const [nombre, dominio] = correo.split('@');
   if (!dominio) return correo;

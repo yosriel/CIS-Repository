@@ -15,6 +15,26 @@ export type DatosDni = {
   fullName?: string;
 };
 
+export type DatosDniCapturado = Omit<DatosDni, 'raw'>;
+
+// TD1 de la OACI. El dígito de control comprueba los nueve caracteres del
+// documento, incluido el relleno o el noveno carácter impreso.
+export function leerDniMrz(texto: string): string | null {
+  const normalizado = texto.toUpperCase().replace(/[‹«⟨]/g, '<').replace(/\s/g, '');
+  const conversion: Record<string, string> = {
+    O: '0', I: '1', L: '1', S: '5', B: '8', Z: '2',
+  };
+  const numerico = (s: string) => s.replace(/[OILSBZ]/g, (c) => conversion[c]);
+  for (const [, documento, ultimo, control] of normalizado.matchAll(/[I1L][<D]PER([0-9OILSBZ]{8})([0-9OILSBZ<])([0-9OILSBZ])/g)) {
+    const dni = numerico(documento);
+    const valor = dni + numerico(ultimo);
+    const pesos = [7, 3, 1];
+    const suma = [...valor].reduce((total, c, i) => total + (c === '<' ? 0 : Number(c)) * pesos[i % 3], 0);
+    if (suma % 10 === Number(numerico(control))) return dni;
+  }
+  return null;
+}
+
 export function analizarCodigoBarrasDni(crudo: string): DatosDni {
   const limpio = crudo.trim();
   const partes = limpio.split('@');

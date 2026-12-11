@@ -25,7 +25,7 @@ export default function PantallaPerfil() {
   const nav = useNavigation<Navegacion>();
   const { tema } = usarTema();
   const { t } = usarIdioma();
-  const { usuario, cerrarSesion, solicitarOtpPerfil, confirmarCambioCorreo, confirmarCambioTelefono, cambiarContrasena } = usarEstadoApp();
+  const { usuario, tarjetaBloqueada, cerrarSesion, solicitarOtpPerfil, confirmarCambioCorreo, confirmarCambioTelefono, cambiarContrasena } = usarEstadoApp();
 
   // Refleja la misma verificación de PantallaIniciarSesion — Face ID aquí significa
   // "el desbloqueo nativo por huella/rostro de este dispositivo de verdad
@@ -186,7 +186,7 @@ export default function PantallaPerfil() {
           derecha={faceIdActivo ? <Insignia label={t('profile.active')} tono="green" /> : <Insignia label={t('profile.inactive')} tono="neutral" />}
         />
         <FilaPerfil icono="shield" etiqueta={t('profile.securityCenter')} descripcion={t('profile.securityCenterDesc')} alPresionar={() => nav.navigate('Security')} />
-        <FilaPerfil icono="security" etiqueta={t('limits.title')} descripcion={t('profile.limitsDesc')} alPresionar={() => nav.navigate('Limits')} />
+        <FilaPerfil icono="security" etiqueta={t('limits.title')} descripcion={tarjetaBloqueada ? t('card.actionsBlocked') : t('profile.limitsDesc')} alPresionar={tarjetaBloqueada ? undefined : () => nav.navigate('Limits')} />
         <FilaPerfil icono="description" etiqueta={t('profile.accountStatement')} descripcion={t('profile.accountStatementDesc')} alPresionar={() => nav.navigate('Reports')} ultimo />
       </View>
 

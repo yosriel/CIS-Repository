@@ -20,9 +20,10 @@ describe('<PantallaTarjeta /> bloqueo', () => {
     mockEstado.solicitarBloqueoTarjeta.mockClear();
     await renderConProveedores(<PantallaTarjeta />);
     fireEvent.press(await screen.findByLabelText('interruptor'));
-    expect(await screen.findByText('¿Bloquear tu tarjeta?')).toBeTruthy();
-    fireEvent.press(screen.getByText('Sí, bloquear tarjeta'));
-    await waitFor(() => expect(mockEstado.solicitarBloqueoTarjeta).toHaveBeenCalledWith(true));
+    expect(await screen.findByText('Ingresa el código enviado a tu correo para confirmar el cambio de estado de la tarjeta.')).toBeTruthy();
+    fireEvent.changeText(screen.getByPlaceholderText('Código de correo'), '123456');
+    fireEvent.press(screen.getByRole('button', { name: 'Confirmar bloqueo' }));
+    await waitFor(() => expect(mockEstado.solicitarBloqueoTarjeta).toHaveBeenCalledWith(true, '123456'));
   });
 
   test('desbloqueo cuando está bloqueada', async () => {
@@ -31,6 +32,9 @@ describe('<PantallaTarjeta /> bloqueo', () => {
     await renderConProveedores(<PantallaTarjeta />);
     expect(await screen.findByText('Tu tarjeta está bloqueada')).toBeTruthy();
     fireEvent.press(screen.getByLabelText('interruptor'));
-    await waitFor(() => expect(mockEstado.solicitarBloqueoTarjeta).toHaveBeenCalledWith(false));
+    expect(await screen.findByText('Ingresa el código enviado a tu correo para confirmar el cambio de estado de la tarjeta.')).toBeTruthy();
+    fireEvent.changeText(screen.getByPlaceholderText('Código de correo'), '123456');
+    fireEvent.press(screen.getByRole('button', { name: 'Confirmar desbloqueo' }));
+    await waitFor(() => expect(mockEstado.solicitarBloqueoTarjeta).toHaveBeenCalledWith(false, '123456'));
   });
 });

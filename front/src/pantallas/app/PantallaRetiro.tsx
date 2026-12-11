@@ -3,8 +3,9 @@ import { Pressable, Text, View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 import QRCode from 'react-native-qrcode-svg';
 import Pantalla from '../../componentes/Pantalla';
+import CampoTexto from '../../componentes/CampoTexto';
 import { TituloPantalla } from '../../componentes/Primitivas';
-import { BotonPeligroContorno, BotonPrimario } from '../../componentes/Botones';
+import { BotonFantasma, BotonPeligroContorno, BotonPrimario } from '../../componentes/Botones';
 import { usarTema } from '../../tema/ContextoTema';
 import { fuentes } from '../../tema/estilos';
 import { mmss } from '../../libreria/formato';
@@ -18,27 +19,67 @@ const CIRCUNFERENCIA = 2 * Math.PI * RADIO;
 export default function PantallaRetiro() {
   const { tema } = usarTema();
   const { t } = usarIdioma();
-  const { retiro, retiroRestante, retiroExpirado, generarRetiro, cancelarRetiro, renovarRetiro } = usarEstadoApp();
+  const { retiro, retiroRestante, retiroExpirado, tarjetaBloqueada, solicitarOtpRetiro, generarRetiro, cancelarRetiro, otpRestante } = usarEstadoApp();
   const [monto, setMonto] = useState(200);
-  const [generando, setGenerando] = useState(false);
+  const [ocupado, setOcupado] = useState(false);
+  const [confirmando, setConfirmando] = useState(false);
+  const [codigo, setCodigo] = useState('');
   const [error, setError] = useState<string | null>(null);
 
-  const porcentaje = retiro ? retiroRestante / (30 * 60) : 0;
+  const porcentaje = retiro ? Math.min(1, retiroRestante / (20 * 60)) : 0;
 
-  const enviar = async () => {
-    if (generando) return;
-    setGenerando(true);
+  const cambiarEstado = async (accion: () => Promise<{ ok: true } | { ok: false; message: string }>, siguiente: boolean) => {
+    if (ocupado) return;
+    setOcupado(true);
     setError(null);
-    const resultado = await generarRetiro(monto);
-    setGenerando(false);
-    if (!resultado.ok) setError(resultado.message);
+    try {
+      const resultado = await accion();
+      if (!resultado.ok) {
+        setError(resultado.message);
+        return;
+      }
+      setCodigo('');
+      setConfirmando(siguiente);
+    } finally {
+      setOcupado(false);
+    }
   };
 
   return (
     <Pantalla bg={tema.fondo}>
       <TituloPantalla title={t('withdraw.title')} showLanguageSwitch />
 
-      {!retiro ? (
+      {retiro && !retiroExpirado ? null : tarjetaBloqueada && (
+        <Text accessibilityRole="alert" style={{ marginTop: 8, color: tema.rojo }}>{t('card.actionsBlocked')}</Text>
+      )}
+      {!retiro && confirmando ? (
+        <View style={{ marginTop: 18, gap: 10 }}>
+          <Text style={{ color: tema.medio }}>{t('withdraw.otpInstructions', { amount: monto.toFixed(2) })}</Text>
+          <CampoTexto
+            label={t('withdraw.otpLabel')}
+            keyboardType="number-pad"
+            maxLength={6}
+            editable={!ocupado && !tarjetaBloqueada}
+            value={codigo}
+            onChangeText={(valor) => setCodigo(valor.replace(/\D/g, '').slice(0, 6))}
+          />
+          <BotonPrimario
+            label={ocupado ? t('withdraw.generating') : t('withdraw.generateKey')}
+            disabled={ocupado || tarjetaBloqueada || codigo.length !== 6}
+            onPress={() => cambiarEstado(() => generarRetiro(monto, codigo), false)}
+          />
+          <BotonFantasma
+            label={otpRestante ? `${t('transfer.resendIn')}${mmss(otpRestante)}` : t('transfer.resendCode')}
+            disabled={ocupado || tarjetaBloqueada || otpRestante > 0}
+            onPress={() => cambiarEstado(() => solicitarOtpRetiro(monto), true)}
+          />
+          <BotonFantasma label={t('withdraw.changeAmount')} disabled={ocupado} onPress={() => {
+            setCodigo('');
+            setError(null);
+            setConfirmando(false);
+          }} />
+        </View>
+      ) : !retiro ? (
         <View>
           <Text style={{ marginTop: 5, fontFamily: fuentes.body, fontSize: 12.5, color: tema.medio }}>
             {t('withdraw.subtitle')}
@@ -53,6 +94,7 @@ export default function PantallaRetiro() {
               {PREDEFINIDOS.map((valor) => (
                 <Pressable
                   key={valor}
+                  disabled={ocupado}
                   onPress={() => setMonto(valor)}
                   style={{ width: '47%', height: 44, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: monto === valor ? tema.fondoSel : tema.fondo, borderWidth: monto === valor ? 1.5 : 0, borderColor: tema.dorado }}
                 >
@@ -64,14 +106,11 @@ export default function PantallaRetiro() {
               {t('withdraw.rules')}
             </Text>
           </View>
-          {error ? (
-            <Text style={{ marginTop: 10, color: '#C2352B', fontFamily: fuentes.bodyBold, fontSize: 12 }}>{error}</Text>
-          ) : null}
           <BotonPrimario
-            label={generando ? t('withdraw.generating') : t('withdraw.generateKey')}
+            label={ocupado ? t('card.sendingCode') : t('withdraw.sendOtp')}
             icon="key"
-            disabled={generando}
-            onPress={enviar}
+            disabled={ocupado || tarjetaBloqueada}
+            onPress={() => cambiarEstado(() => solicitarOtpRetiro(monto), true)}
             style={{ marginTop: 18 }}
           />
         </View>
@@ -111,12 +150,13 @@ export default function PantallaRetiro() {
           </Text>
 
           {retiroExpirado ? (
-            <BotonPrimario label={t('withdraw.generateNewKey')} icon="refresh" onPress={renovarRetiro} style={{ marginTop: 20, width: '100%' }} />
+            <BotonPrimario label={t('withdraw.generateNewKey')} icon="refresh" disabled={ocupado || tarjetaBloqueada} onPress={() => cambiarEstado(cancelarRetiro, false)} style={{ marginTop: 20, width: '100%' }} />
           ) : (
-            <BotonPeligroContorno label={t('withdraw.cancelKey')} icon="close" onPress={cancelarRetiro} style={{ marginTop: 20, width: '100%' }} />
+            <BotonPeligroContorno label={t('withdraw.cancelKey')} icon="close" disabled={ocupado} onPress={() => cambiarEstado(cancelarRetiro, false)} style={{ marginTop: 20, width: '100%' }} />
           )}
         </View>
       )}
+      {error ? <Text accessibilityRole="alert" style={{ marginTop: 10, color: tema.rojo, fontFamily: fuentes.bodyBold, fontSize: 12 }}>{error}</Text> : null}
     </Pantalla>
   );
 }

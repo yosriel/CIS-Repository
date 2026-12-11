@@ -5,6 +5,21 @@ import type { MetaSolicitud } from "../../libreria/metaSolicitud";
 
 const operacionesEnLinea: TransactionCategory[] = ["COMPRAS", "TRANSFERENCIAS", "QR", "SERVICIOS"];
 
+export function exigirTarjetaActiva(cuenta: Pick<Account, "cardBlocked">) {
+  if (cuenta.cardBlocked) throw new ErrorHttp(403, "La tarjeta está bloqueada");
+}
+
+export function validarDisponibilidadOperacion(cuenta: Pick<Account, "cardBlocked" | "geoPeru" | "geoIntl">, meta?: MetaSolicitud) {
+  exigirTarjetaActiva(cuenta);
+  const pais = meta?.country;
+  if (!pais && env.isProduction) {
+    throw new ErrorHttp(403, "No pudimos determinar el país de tu conexión. Prueba con otra red o desactiva tu VPN si usas una.");
+  }
+  if (!(pais && pais !== "PE" ? cuenta.geoIntl : cuenta.geoPeru)) {
+    throw new ErrorHttp(403, "Tu geocontrol bloquea la región de esta conexión. Revísalo en Perfil.");
+  }
+}
+
 export async function bloquearCuenta(tx: Prisma.TransactionClient, userId: string) {
   const [fila] = await tx.$queryRaw<Array<{ id: string }>>`
     SELECT id FROM cuentas WHERE usuario_id = ${userId} FOR UPDATE
@@ -20,11 +35,7 @@ export async function debitarConLimite(
   canal: "online" | "atm",
   meta?: MetaSolicitud
 ) {
-  const pais = meta?.country;
-  if (!pais && env.isProduction) throw new ErrorHttp(403, "No pudimos verificar la ubicación de la operación");
-  const zonaPermitida = pais && pais !== "PE" ? cuenta.geoIntl : cuenta.geoPeru;
-  if (!zonaPermitida) throw new ErrorHttp(403, "La ubicación está bloqueada en tus preferencias de seguridad");
-  if (cuenta.cardBlocked) throw new ErrorHttp(403, "La tarjeta está bloqueada");
+  validarDisponibilidadOperacion(cuenta, meta);
   if (monto.lte(0) || monto.decimalPlaces() > 2) throw new ErrorHttp(400, "Monto inválido");
   if (cuenta.availableBalance.lt(monto)) throw new ErrorHttp(400, "Saldo insuficiente");
 

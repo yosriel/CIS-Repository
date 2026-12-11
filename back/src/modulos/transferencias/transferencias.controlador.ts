@@ -5,7 +5,7 @@ import * as servicioTransferencias from "./transferencias.servicio";
 import { obtenerMetaSolicitud } from "../../libreria/metaSolicitud";
 
 export async function manejadorSolicitarOtpTransferencia(peticion: SolicitudAutenticada, respuesta: Response) {
-  await servicioTransferencias.solicitarTransferencia(peticion.user!.id);
+  await servicioTransferencias.solicitarTransferencia(peticion.user!.id, obtenerMetaSolicitud(peticion));
   respuesta.status(204).send();
 }
 

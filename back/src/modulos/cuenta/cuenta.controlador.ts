@@ -9,15 +9,26 @@ export async function manejadorObtenerCuenta(peticion: SolicitudAutenticada, res
   respuesta.json(resumen);
 }
 
-const esquemaBloqueoTarjeta = z.object({ blocked: z.boolean() });
+const esquemaBloqueoTarjeta = z.strictObject({ blocked: z.boolean(), otpCode: z.string().regex(/^\d{6}$/) });
 
 export async function manejadorBloqueoTarjeta(peticion: SolicitudAutenticada, respuesta: Response) {
-  const { blocked } = esquemaBloqueoTarjeta.parse(peticion.body);
-  const tarjetaBloqueada = await servicioCuenta.establecerBloqueoTarjeta(peticion.user!.id, blocked, obtenerMetaSolicitud(peticion));
+  const { blocked, otpCode } = esquemaBloqueoTarjeta.parse(peticion.body);
+  const tarjetaBloqueada = await servicioCuenta.establecerBloqueoTarjeta(peticion.user!.id, blocked, otpCode, obtenerMetaSolicitud(peticion));
   respuesta.json({ cardBlocked: tarjetaBloqueada });
 }
 
-const esquemaPagoTarjeta = z.object({ amount: z.number().positive() });
+const esquemaReporteTarjeta = z.strictObject({ reason: z.enum(["theft", "loss"]) });
+
+export async function manejadorReporteTarjeta(peticion: SolicitudAutenticada, respuesta: Response) {
+  const { reason } = esquemaReporteTarjeta.parse(peticion.body);
+  respuesta.json(await servicioCuenta.reportarTarjeta(peticion.user!.id, reason));
+}
+
+export async function manejadorDeudaDemo(peticion: SolicitudAutenticada, respuesta: Response) {
+  respuesta.json(await servicioCuenta.cargarDeudaDemo(peticion.user!.id));
+}
+
+const esquemaPagoTarjeta = z.object({ amount: z.number().positive().multipleOf(0.01) });
 
 export async function manejadorPagoTarjeta(peticion: SolicitudAutenticada, respuesta: Response) {
   const { amount } = esquemaPagoTarjeta.parse(peticion.body);

@@ -14,6 +14,7 @@ const OTP_TTL_MS: Record<OtpPurpose, number> = {
   PASSWORD_RESET: 10 * 60 * 1000,
   TRANSFER: 10 * 60 * 1000,
   PROFILE_UPDATE: 10 * 60 * 1000,
+  WITHDRAWAL: 10 * 60 * 1000,
 };
 
 const MAX_INTENTOS = 5;
@@ -26,8 +27,8 @@ const MAX_INTENTOS = 5;
 const MAX_INTENTOS_BLOQUEO = 4;
 const DURACION_BLOQUEO_MS = 30 * 60 * 1000;
 
-function hashDeCodigo(codigo: string) {
-  return crypto.createHash("sha256").update(codigo).digest("hex");
+function hashDeCodigo(codigo: string, contexto = "") {
+  return crypto.createHash("sha256").update(codigo).update(contexto).digest("hex");
 }
 
 function generarCodigo() {
@@ -39,6 +40,7 @@ const TEXTO_CORREO: Record<OtpPurpose, { subject: string; heading: string }> = {
   PASSWORD_RESET: { subject: "Recupera tu contraseña de NovaBank", heading: "Recuperar contraseña" },
   TRANSFER: { subject: "Código para confirmar tu transferencia", heading: "Confirmar transferencia" },
   PROFILE_UPDATE: { subject: "Código para confirmar tu cambio de datos", heading: "Confirmar cambio de datos" },
+  WITHDRAWAL: { subject: "Código para confirmar tu retiro sin tarjeta", heading: "Confirmar retiro sin tarjeta" },
 };
 
 async function obtenerBloqueo(correo: string, proposito: OtpPurpose) {
@@ -65,7 +67,7 @@ async function limpiarBloqueo(correo: string, proposito: OtpPurpose): Promise<vo
   await prisma.bloqueoOtp.deleteMany({ where: { correo, proposito } });
 }
 
-async function solicitarOtp(correo: string, proposito: OtpPurpose): Promise<void> {
+async function solicitarOtp(correo: string, proposito: OtpPurpose, contexto?: string): Promise<void> {
   const bloqueo = await obtenerBloqueo(correo, proposito);
   if (bloqueo?.bloqueadoHasta && bloqueo.bloqueadoHasta > new Date()) {
     const minutosRestantes = Math.ceil((bloqueo.bloqueadoHasta.getTime() - Date.now()) / 60000);
@@ -84,7 +86,7 @@ async function solicitarOtp(correo: string, proposito: OtpPurpose): Promise<void
       data: {
         email: correo,
         purpose: proposito,
-        codeHash: hashDeCodigo(codigo),
+        codeHash: hashDeCodigo(codigo, contexto),
         expiresAt: new Date(Date.now() + OTP_TTL_MS[proposito]),
       },
     });
@@ -190,7 +192,7 @@ function plantillaCorreoOtp(heading: string, codigo: string, minutosTtl: number)
 // que pueda revisarse otra vez más adelante — lo usa la verificación
 // temprana del correo en el formulario de registro, que ocurre mucho antes
 // de que el registro en sí se complete con ese mismo código.
-async function verificarOtp(correo: string, codigo: string, proposito: OtpPurpose, consumir = true): Promise<void> {
+async function verificarOtp(correo: string, codigo: string, proposito: OtpPurpose, consumir = true, contexto?: string): Promise<void> {
   const bloqueo = await obtenerBloqueo(correo, proposito);
   if (bloqueo?.bloqueadoHasta && bloqueo.bloqueadoHasta > new Date()) {
     const minutosRestantes = Math.ceil((bloqueo.bloqueadoHasta.getTime() - Date.now()) / 60000);
@@ -211,7 +213,7 @@ async function verificarOtp(correo: string, codigo: string, proposito: OtpPurpos
     throw new ErrorHttp(429, "Demasiados intentos, solicita un nuevo código");
   }
 
-  if (hashDeCodigo(codigo) !== otp.codeHash) {
+  if (hashDeCodigo(codigo, contexto) !== otp.codeHash) {
     await prisma.emailOtp.update({ where: { id: otp.id }, data: { attempts: { increment: 1 } } });
     await registrarIntentoFallido(correo, proposito);
     throw new ErrorHttp(400, "Código incorrecto");
@@ -258,6 +260,14 @@ export async function solicitarOtpTransferencia(correo: string): Promise<void> {
 
 export async function verificarOtpTransferencia(correo: string, codigo: string): Promise<void> {
   await verificarOtp(correo, codigo, "TRANSFER");
+}
+
+export async function solicitarOtpRetiro(correo: string, monto: number): Promise<void> {
+  await solicitarOtp(correo, "WITHDRAWAL", `:${monto.toFixed(2)}`);
+}
+
+export async function verificarOtpRetiro(correo: string, codigo: string, monto: number): Promise<void> {
+  await verificarOtp(correo, codigo, "WITHDRAWAL", true, `:${monto.toFixed(2)}`);
 }
 
 export async function solicitarOtpPerfil(correo: string): Promise<void> {

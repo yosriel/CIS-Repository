@@ -1,6 +1,7 @@
 /* istanbul ignore file -- flujos OTP/comprobante cubiertos por pruebas E2E; changeText de CampoTexto es inestable en Jest/RN */
 import React, { useRef, useState } from 'react';
-import { Alert, Pressable, Share, Text, TextInput, View } from 'react-native';
+import { Alert, Linking, Pressable, Share, Text, TextInput, View } from 'react-native';
+import * as Location from 'expo-location';
 import { CompositeNavigationProp, useNavigation } from '@react-navigation/native';
 import { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -9,7 +10,6 @@ import { BotonVolver, CasillasOtp, Fila, TituloPantalla } from '../../componente
 import CampoTexto from '../../componentes/CampoTexto';
 import { BotonFantasma, BotonPrimario } from '../../componentes/Botones';
 import Icono from '../../componentes/Icono';
-import { MarcaLogo } from '../../componentes/Logo';
 import { usarTema } from '../../tema/ContextoTema';
 import { fuentes } from '../../tema/estilos';
 import { dinero, mmss } from '../../libreria/formato';
@@ -17,6 +17,9 @@ import { usarEstadoApp, ComprobanteTransferencia } from '../../estado/ContextoEs
 import { ListaParametrosRaiz, ListaParametrosPestanas } from '../../navegacion/tipos';
 import { usarIdioma } from '../../i18n/ContextoIdioma';
 import type { Payee } from '../../estado/tipos';
+import { withTimeout } from '../../libreria/api';
+import { usarBarraNavegacion } from '../../navegacion/ContextoBarra';
+import ComprobantePago from '../../componentes/ComprobantePago';
 
 type Navegacion = CompositeNavigationProp<NativeStackNavigationProp<ListaParametrosRaiz>, BottomTabNavigationProp<ListaParametrosPestanas>>;
 type Paso = 'form' | 'otp' | 'done' | 'error';
@@ -25,7 +28,8 @@ export default function PantallaTransferencia() {
   const nav = useNavigation<Navegacion>();
   const { tema } = usarTema();
   const { t } = usarIdioma();
-  const { destinatarios, disponible, solicitarOtpTransferencia, ejecutarTransferencia, agregarDestinatario, editarDestinatario, eliminarDestinatario, otpRestante } = usarEstadoApp();
+  const { destinatarios, disponible, tarjetaBloqueada, solicitarOtpTransferencia, ejecutarTransferencia, agregarDestinatario, editarDestinatario, eliminarDestinatario, otpRestante } = usarEstadoApp();
+  const mostrarBarra = usarBarraNavegacion();
 
   const [paso, setPaso] = useState<Paso>('form');
   const [agregandoDestinatario, setAgregandoDestinatario] = useState(false);
@@ -44,13 +48,54 @@ export default function PantallaTransferencia() {
   const [enviandoCodigo, setEnviandoCodigo] = useState(false);
   const [enviandoOtp, setEnviandoOtp] = useState(false);
   const [errorEnvio, setErrorEnvio] = useState<string | null>(null);
+  const [mostrarAjustes, setMostrarAjustes] = useState(false);
   const [comprobante, setComprobante] = useState<ComprobanteTransferencia | null>(null);
   const refEntrada = useRef<TextInput>(null);
+  React.useEffect(() => {
+    mostrarBarra(!(paso === 'done' || paso === 'error'));
+    return () => mostrarBarra(true);
+  }, [mostrarBarra, paso]);
 
   const destinatarioSeleccionado = destinatarios.find((p) => p.id === idDestinatario);
   const montoNum = Number(monto.replace(',', '.')) || 0;
   const insuficiente = montoNum > disponible;
   const puedeContinuar = !!idDestinatario && montoNum > 0 && !insuficiente && concepto.trim().length > 0;
+
+  const enviarOtp = async () => {
+    if (enviandoOtp || tarjetaBloqueada) return;
+    const mostrarError = paso === 'otp' ? setErrorCodigo : setErrorEnvio;
+    mostrarError(null);
+    setMostrarAjustes(false);
+    setEnviandoOtp(true);
+    try {
+      const permiso = await Location.requestForegroundPermissionsAsync();
+      if (!permiso.granted) {
+        mostrarError(t('transfer.locationDenied'));
+        setMostrarAjustes(!permiso.canAskAgain);
+        return;
+      }
+      if (!(await Location.hasServicesEnabledAsync())) {
+        mostrarError(t('transfer.locationDisabled'));
+        return;
+      }
+      // La posición se comprueba localmente. El servidor aplica el geocontrol por IP.
+      await withTimeout(Location.getCurrentPositionAsync({
+        accuracy: Location.Accuracy.Balanced,
+        mayShowUserSettingsDialog: false,
+      }), 12_000);
+      const resultado = await solicitarOtpTransferencia();
+      if (!resultado.ok) {
+        mostrarError(resultado.message);
+        return;
+      }
+      setCodigo('');
+      setPaso('otp');
+    } catch {
+      mostrarError(t('transfer.locationUnavailable'));
+    } finally {
+      setEnviandoOtp(false);
+    }
+  };
 
   const abrirContacto = (contacto?: Payee) => {
     setEditandoDestinatario(contacto?.id ?? null);
@@ -130,7 +175,7 @@ export default function PantallaTransferencia() {
   };
 
   const enviarCodigo = async (valor: string) => {
-    if (valor.length !== 6 || !idDestinatario || enviandoCodigo) return;
+    if (valor.length !== 6 || !idDestinatario || enviandoCodigo || tarjetaBloqueada) return;
     setEnviandoCodigo(true);
     setErrorCodigo(null);
     try {
@@ -258,27 +303,16 @@ export default function PantallaTransferencia() {
             />
           </View>
 
-          {errorEnvio ? (
-            <Text style={{ marginTop: 10, color: '#C2352B', fontFamily: fuentes.bodyBold, fontSize: 12 }}>{errorEnvio}</Text>
+          <Text style={{ marginTop: 10, color: tema.suave }}>{t('transfer.locationNote')}</Text>
+          {tarjetaBloqueada || errorEnvio ? (
+            <Text accessibilityRole="alert" style={{ marginTop: 10, color: '#C2352B', fontFamily: fuentes.bodyBold, fontSize: 12 }}>{tarjetaBloqueada ? t('card.actionsBlocked') : errorEnvio}</Text>
           ) : null}
+          {mostrarAjustes && <BotonFantasma label={t('transfer.locationSettings')} onPress={() => Linking.openSettings().catch(() => {})} />}
           <BotonPrimario
-            label={enviandoOtp ? t('transfer.sendingCode') : t('transfer.continue')}
+            label={enviandoOtp ? t('transfer.preparing') : t('transfer.continue')}
             iconoDerecho="arrow_forward"
-            disabled={!puedeContinuar || enviandoOtp}
-            onPress={async () => {
-              setEnviandoOtp(true);
-              setErrorEnvio(null);
-              try {
-                const resultado = await solicitarOtpTransferencia();
-                if (!resultado.ok) {
-                  setErrorEnvio(resultado.message);
-                  return;
-                }
-                setPaso('otp');
-              } finally {
-                setEnviandoOtp(false);
-              }
-            }}
+            disabled={!puedeContinuar || enviandoOtp || tarjetaBloqueada}
+            onPress={enviarOtp}
             style={{ marginTop: 22 }}
           />
         </View>
@@ -297,7 +331,7 @@ export default function PantallaTransferencia() {
               ref={refEntrada}
               value={codigo}
               autoFocus
-              editable={!enviandoCodigo}
+              editable={!enviandoCodigo && !enviandoOtp && !tarjetaBloqueada}
               keyboardType="number-pad"
               maxLength={6}
               onChangeText={(v) => {
@@ -306,22 +340,24 @@ export default function PantallaTransferencia() {
                 setErrorCodigo(null);
                 if (digitos.length === 6) enviarCodigo(digitos);
               }}
-              style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, opacity: 0 }}
+              style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, opacity: 0.02 }}
+              textContentType="oneTimeCode"
             />
           </View>
           {enviandoCodigo ? (
             <Text style={{ marginTop: 8, fontFamily: fuentes.bodyMed, fontSize: 12, color: tema.medio }}>{t('transfer.verifying')}</Text>
-          ) : errorCodigo ? (
-            <Text style={{ marginTop: 8, color: '#C2352B', fontFamily: fuentes.bodyBold, fontSize: 12 }}>{errorCodigo}</Text>
+          ) : tarjetaBloqueada || errorCodigo ? (
+            <Text accessibilityRole="alert" style={{ marginTop: 8, color: '#C2352B', fontFamily: fuentes.bodyBold, fontSize: 12 }}>{tarjetaBloqueada ? t('card.actionsBlocked') : errorCodigo}</Text>
           ) : null}
+          {mostrarAjustes && <BotonFantasma label={t('transfer.locationSettings')} onPress={() => Linking.openSettings().catch(() => {})} />}
           <Text style={{ marginTop: 16, fontFamily: fuentes.body, fontSize: 12.5, color: tema.medio }}>
             {otpRestante > 0 ? (
               <>
                 {t('transfer.resendIn')}<Text style={{ fontFamily: fuentes.bodyBold, color: tema.dorado }}>{mmss(otpRestante)}</Text>
               </>
             ) : (
-              <Text onPress={() => solicitarOtpTransferencia()} style={{ fontFamily: fuentes.bodyBold, color: tema.dorado }}>
-                {t('transfer.resendCode')}
+              <Text accessibilityRole="button" accessibilityState={{ disabled: enviandoOtp || tarjetaBloqueada }} onPress={enviarOtp} style={{ fontFamily: fuentes.bodyBold, color: tema.dorado }}>
+                {enviandoOtp ? t('transfer.preparing') : t('transfer.resendCode')}
               </Text>
             )}
           </Text>
@@ -339,34 +375,24 @@ export default function PantallaTransferencia() {
       )}
 
       {paso === 'done' && comprobante && (
-        <View style={{ alignItems: 'center', paddingTop: 8 }}>
-          <View style={{ width: 74, height: 74, borderRadius: 37, backgroundColor: '#EAF9F1', alignItems: 'center', justifyContent: 'center' }}>
-            <Icono name="check" size={40} color="#21A26B" />
-          </View>
-          <Text style={{ marginTop: 18, fontFamily: fuentes.heading, fontSize: 24, letterSpacing: -0.8, color: tema.tinta }}>{t('transfer.sent')}</Text>
-          <Text style={{ marginTop: 7, fontFamily: fuentes.body, fontSize: 13.5, color: tema.medio }}>{t('transfer.sentSubtitle')}</Text>
-
-          <View style={{ marginTop: 20, width: '100%', borderRadius: 20, backgroundColor: tema.superficie, borderWidth: 1, borderColor: tema.linea, borderStyle: 'dashed', padding: 22 }}>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                <MarcaLogo size={22} />
-                <Text style={{ fontFamily: fuentes.displaySemi, fontSize: 12, letterSpacing: 2, textTransform: 'uppercase', color: '#123A63' }}>NovaBank</Text>
-              </View>
-              <View style={{ paddingHorizontal: 9, paddingVertical: 4, borderRadius: 8, backgroundColor: '#EAF9F1' }}>
-                <Text style={{ fontFamily: fuentes.bodyBold, fontSize: 10.5, color: '#21A26B' }}>{t('transfer.completedBadge')}</Text>
-              </View>
-            </View>
-            <Text style={{ marginTop: 14, fontFamily: fuentes.heading, fontSize: 30, letterSpacing: -1.1, color: tema.tinta }}>{dinero(comprobante.amount)}</Text>
-            <View style={{ marginTop: 16, gap: 10 }}>
-              <Fila label={t('transfer.recipientLabel')} value={comprobante.payee.name} />
-              <Fila label={t('transfer.bankLabel')} value={`${comprobante.payee.bank} •••• ${comprobante.payee.account.slice(-4)}`} />
-              <Fila label={t('transfer.dateLabel')} value={comprobante.date} />
-              <Fila label={t('transfer.referenceLabel')} value={comprobante.reference} />
-            </View>
-          </View>
-
-          <BotonFantasma label={t('transfer.share')} icon="share" onPress={() => compartirComprobante(comprobante)} style={{ marginTop: 18, width: '100%', height: 50 }} />
-          <BotonPrimario label={t('transfer.newTransfer')} onPress={reiniciar} style={{ marginTop: 10, width: '100%', height: 50 }} />
+        <View style={{ paddingTop: 8, paddingBottom: 18 }}>
+          <ComprobantePago
+            status={t('transfer.sent')}
+            headline={t('payment.transferHeadline')}
+            entity={comprobante.payee.name}
+            amount={dinero(comprobante.amount)}
+            subtitle={t('payment.transferMessage', { name: comprobante.payee.name })}
+            typeLabel={t('payment.transferType')}
+            icon="swap_horiz"
+            details={[
+              { label: t('payment.concept'), value: comprobante.concept },
+              { label: t('transfer.bankLabel'), value: `${comprobante.payee.bank} ···· ${comprobante.payee.account.slice(-4)}` },
+              { label: t('payment.dateTime'), value: comprobante.date },
+              { label: t('payment.reference'), value: comprobante.reference, monospaced: true },
+            ]}
+          />
+          <BotonFantasma label={t('payment.shareReceipt')} icon="share" onPress={() => compartirComprobante(comprobante)} style={{ marginTop: 16, width: '100%', height: 50 }} />
+          <BotonPrimario label={t('services.backHome')} onPress={() => nav.navigate('Main' as never)} style={{ marginTop: 10, width: '100%', height: 50 }} />
         </View>
       )}
 

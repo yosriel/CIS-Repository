@@ -177,7 +177,10 @@ export type AccountSummary = {
   minPayment: number;
   cutDate: string;
   cardBlocked: boolean;
+  demoCardDebtAvailable?: boolean;
+  demoCardDebt?: boolean;
   memberSince: string;
+  paymentReceipt?: { transactionId: string; createdAt: string };
 };
 
 export const accountApi = {
@@ -185,8 +188,16 @@ export const accountApi = {
     return authedRequest('/api/account');
   },
 
-  async setCardBlocked(blocked: boolean): Promise<{ cardBlocked: boolean }> {
-    return authedRequest('/api/account/card-block', { method: 'POST', body: JSON.stringify({ blocked }) });
+  async setCardBlocked(blocked: boolean, otpCode: string): Promise<{ cardBlocked: boolean }> {
+    return authedRequest('/api/account/card-block', { method: 'POST', body: JSON.stringify({ blocked, otpCode }) });
+  },
+
+  async reportarTarjeta(reason: 'theft' | 'loss'): Promise<{ cardBlocked: boolean }> {
+    return authedRequest('/api/account/card-report', { method: 'POST', body: JSON.stringify({ reason }) });
+  },
+
+  async cargarDeudaDemo(): Promise<AccountSummary> {
+    return authedRequest('/api/account/demo-card-debt', { method: 'POST' });
   },
 
   async pagarTarjeta(amount: number): Promise<AccountSummary> {
@@ -384,8 +395,8 @@ export const securityApi = {
 };
 
 export const statementsApi = {
-  async send(month: number, year: number, password: string) {
-    await authedRequest('/api/statements/send', { method: 'POST', body: JSON.stringify({ month, year, password }) });
+  async send(month: number, year: number) {
+    await authedRequest('/api/statements/send', { method: 'POST', body: JSON.stringify({ month, year }) });
   },
 };
 
@@ -412,6 +423,7 @@ export type Biller = {
   iconFg: string;
   fieldLabel: string;
   fieldPlaceholder: string;
+  demoSupplyNumber?: string | null;
 };
 
 export const billsApi = {
@@ -429,8 +441,8 @@ export const billsApi = {
     return authedRequest('/api/bills/affiliate', { method: 'POST', body: JSON.stringify({ billerKey, supplyNumber }) });
   },
 
-  async pay(id: string) {
-    await authedRequest(`/api/bills/${id}/pay`, { method: 'POST' });
+  async pay(id: string): Promise<ApiBill & { transactionId?: string; createdAt?: string }> {
+    return authedRequest(`/api/bills/${id}/pay`, { method: 'POST' });
   },
 
   async suspend(id: string): Promise<ApiBill> {
@@ -445,17 +457,18 @@ export const billsApi = {
 export type ApiWithdrawal = { id: string; code: string; amount: number; expiresAt: string };
 
 export const withdrawalsApi = {
-  async create(amount: number): Promise<ApiWithdrawal> {
-    return authedRequest('/api/withdrawals', { method: 'POST', body: JSON.stringify({ amount }) });
+  async requestOtp(amount: number): Promise<void> {
+    await authedRequest('/api/withdrawals/otp/request', { method: 'POST', body: JSON.stringify({ amount }) });
+  },
+
+  async create(amount: number, otpCode: string): Promise<ApiWithdrawal> {
+    return authedRequest('/api/withdrawals', { method: 'POST', body: JSON.stringify({ amount, otpCode }) });
   },
 
   async cancel(id: string) {
     await authedRequest(`/api/withdrawals/${id}/cancel`, { method: 'POST' });
   },
 
-  async renew(id: string): Promise<ApiWithdrawal> {
-    return authedRequest(`/api/withdrawals/${id}/renew`, { method: 'POST' });
-  },
 };
 
 export type QrPaymentReceipt = { transactionId: string; merchant: string; amount: number; createdAt: string };
@@ -480,6 +493,9 @@ export const auditApi = {
 };
 
 export const authApi = {
+  async verificarContrasena(password: string): Promise<void> {
+    await authedRequest('/api/auth/reauth', { method: 'POST', body: JSON.stringify({ password }) });
+  },
   async register(input: {
     email: string;
     password: string;

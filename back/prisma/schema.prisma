@@ -95,6 +95,7 @@ enum OtpPurpose {
   PASSWORD_RESET
   TRANSFER
   PROFILE_UPDATE
+  WITHDRAWAL
 
   @@map("proposito_otp")
 }
@@ -171,6 +172,7 @@ model Account {
   cardDebt         Decimal  @default(0) @db.Decimal(12, 2) @map("deuda_tarjeta")
   cutDay           Int      @default(28) @map("dia_corte")
   cardBlocked      Boolean  @default(false) @map("tarjeta_bloqueada")
+  demoCardDebtLoaded Boolean @default(false) @map("deuda_demo_cargada")
 
   limitOnline      Decimal  @default(1500) @db.Decimal(12, 2) @map("limite_en_linea")
   limitAtm         Decimal  @default(700)  @db.Decimal(12, 2) @map("limite_cajero")

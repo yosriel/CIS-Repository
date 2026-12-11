@@ -10,15 +10,12 @@ import { usarIdioma } from '../../i18n/ContextoIdioma';
 import { ApiError, statementsApi } from '../../libreria/api';
 import { usarTema } from '../../tema/ContextoTema';
 
-const passwordValida = /^[!-~]{12,64}$/;
-
 export default function PantallaEstadoCuenta() {
   const nav = useNavigation();
   const { tema } = usarTema();
   const { t, language } = usarIdioma();
   const { usuario } = usarEstadoApp();
   const [fecha, setFecha] = useState('');
-  const [password, setPassword] = useState('');
   const [enviando, setEnviando] = useState(false);
   const [enviado, setEnviado] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -32,13 +29,12 @@ export default function PantallaEstadoCuenta() {
   });
 
   async function enviar() {
-    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(fecha) || !passwordValida.test(password) || enviando) return;
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(fecha) || enviando) return;
     const [anio, mes] = fecha.split('-').map(Number);
     setEnviando(true);
     setError(null);
     try {
-      await statementsApi.send(mes, anio, password);
-      setPassword('');
+      await statementsApi.send(mes, anio);
       setEnviado(true);
     } catch (error) {
       setError(error instanceof ApiError ? error.message : t('flow.error'));
@@ -64,10 +60,9 @@ export default function PantallaEstadoCuenta() {
             ))}
           </View>
           <CampoTexto label={t('reports.chooseMonth')} placeholder="AAAA-MM" value={fecha} onChangeText={setFecha} maxLength={7} editable={!enviando} />
-          <CampoTexto label={t('reports.password')} value={password} onChangeText={setPassword} secureTextEntry autoCapitalize="none" autoCorrect={false} maxLength={64} editable={!enviando} />
-          <Text style={{ color: tema.suave }}>{t('reports.passwordHelp')}</Text>
+          <Text style={{ color: tema.suave }}>{t('reports.dniPassword', { dni: usuario.dni ?? '' })}</Text>
           {error ? <Text accessibilityRole="alert" style={{ color: tema.rojo }}>{error}</Text> : null}
-          <BotonPrimario label={t(enviando ? 'reports.sending' : 'reports.sendToEmail')} onPress={enviar} disabled={enviando || !/^\d{4}-(0[1-9]|1[0-2])$/.test(fecha) || !passwordValida.test(password)} />
+          <BotonPrimario label={t(enviando ? 'reports.sending' : 'reports.sendToEmail')} onPress={enviar} disabled={enviando || !/^\d{4}-(0[1-9]|1[0-2])$/.test(fecha) || !usuario.dni} />
         </View>
       )}
     </Pantalla>

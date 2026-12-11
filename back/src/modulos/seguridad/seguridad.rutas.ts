@@ -8,6 +8,7 @@ import { asyncHandler } from "../../libreria/manejadorAsincrono";
 import { obtenerMetaSolicitud } from "../../libreria/metaSolicitud";
 import { prisma } from "../../libreria/prisma";
 import { registrarAuditoria } from "../auditoria/auditoria.servicio";
+import { exigirTarjetaActiva } from "./operaciones.servicio";
 
 const limite = z.number().min(0).max(10000).multipleOf(0.01);
 const limites = z.object({ limitOnline: limite, limitAtm: limite, geoPeru: z.boolean(), geoIntl: z.boolean() }).strict();
@@ -28,16 +29,22 @@ function respuestaAlertas(usuario: { alertPurchase: boolean; alertWithdraw: bool
 }
 
 securityRouter.get("/limits", asyncHandler(async (req: SolicitudAutenticada, res) => {
-  const cuenta = await prisma.account.findUnique({ where: { userId: req.user!.id }, select: camposLimites });
+  const cuenta = await prisma.account.findUnique({ where: { userId: req.user!.id }, select: { ...camposLimites, cardBlocked: true } });
   if (!cuenta) throw new ErrorHttp(404, "Cuenta no encontrada");
+  exigirTarjetaActiva(cuenta);
   res.json(respuestaLimites(cuenta));
 }));
 
 securityRouter.put("/limits", profileLimiter, asyncHandler(async (req: SolicitudAutenticada, res) => {
   const cambios = limites.parse(req.body);
   const userId = req.user!.id;
-  const [cuenta] = await prisma.account.updateManyAndReturn({ where: { userId }, data: cambios, select: camposLimites });
-  if (!cuenta) throw new ErrorHttp(404, "Cuenta no encontrada");
+  const [cuenta] = await prisma.account.updateManyAndReturn({ where: { userId, cardBlocked: false }, data: cambios, select: camposLimites });
+  if (!cuenta) {
+    const actual = await prisma.account.findUnique({ where: { userId }, select: { cardBlocked: true } });
+    if (!actual) throw new ErrorHttp(404, "Cuenta no encontrada");
+    exigirTarjetaActiva(actual);
+    throw new ErrorHttp(409, "El estado de la tarjeta cambió. Vuelve a intentarlo.");
+  }
   await registrarAuditoria({ userId, category: "TARJETA", action: "security_limits_updated", metadata: cambios, meta: obtenerMetaSolicitud(req) });
   res.json(respuestaLimites(cuenta));
 }));

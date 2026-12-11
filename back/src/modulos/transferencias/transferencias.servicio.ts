@@ -1,5 +1,5 @@
 import { Prisma } from "../../generado/prisma/client";
-import { bloquearCuenta, debitarConLimite } from "../seguridad/operaciones.servicio";
+import { bloquearCuenta, debitarConLimite, validarDisponibilidadOperacion } from "../seguridad/operaciones.servicio";
 import { prisma } from "../../libreria/prisma";
 import { ErrorHttp } from "../../intermediarios/manejadorErrores";
 import { registrarTransaccion } from "../transacciones/transacciones.servicio";
@@ -20,11 +20,22 @@ async function correoActual(idUsuario: string) {
   return usuario.email;
 }
 
-export async function solicitarTransferencia(idUsuario: string) {
+async function comprobarDisponibilidad(idUsuario: string, meta?: MetaSolicitud) {
+  const cuenta = await prisma.account.findUnique({
+    where: { userId: idUsuario },
+    select: { cardBlocked: true, geoPeru: true, geoIntl: true },
+  });
+  if (!cuenta) throw new ErrorHttp(404, "Cuenta no encontrada");
+  validarDisponibilidadOperacion(cuenta, meta);
+}
+
+export async function solicitarTransferencia(idUsuario: string, meta?: MetaSolicitud) {
+  await comprobarDisponibilidad(idUsuario, meta);
   await solicitarOtpTransferencia(await correoActual(idUsuario));
 }
 
 export async function ejecutarTransferencia(idUsuario: string, entrada: EntradaEjecutarTransferencia, metaSolicitud?: MetaSolicitud) {
+  await comprobarDisponibilidad(idUsuario, metaSolicitud);
   // Verificar el código primero significa que uno incorrecto/expirado nunca
   // llega a revelar si la cuenta destino existe o tiene saldo suficiente.
   await verificarOtpTransferencia(await correoActual(idUsuario), entrada.otpCode);

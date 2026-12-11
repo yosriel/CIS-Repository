@@ -1,7 +1,8 @@
 /* istanbul ignore file -- captura DNI depende de CameraView/OCR nativo */
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { CameraView, useCameraPermissions } from 'expo-camera';
+import { File } from 'expo-file-system';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -11,14 +12,23 @@ import { BotonDorado } from '../../componentes/Botones';
 import Icono from '../../componentes/Icono';
 import { ListaParametrosAuth } from '../../navegacion/tipos';
 import { usarEstadoApp } from '../../estado/ContextoEstadoApp';
-import { analizarFrenteDni } from '../../libreria/dniOcr';
-import { analizarCodigoBarrasDni } from '../../libreria/dni';
+import { analizarFrenteDni, analizarReversoDni } from '../../libreria/dniOcr';
+import { analizarCodigoBarrasDni, DatosDniCapturado } from '../../libreria/dni';
 import { usarIdioma } from '../../i18n/ContextoIdioma';
 
 type Fase = 'front' | 'back';
 type Estado = 'idle' | 'busy' | 'retry' | 'success';
 
 const UMBRAL_CONSEJOS = 2; // muestra ayuda extra después de este número de intentos fallidos
+
+function borrarCapturaTemporal(uri?: string) {
+  if (!uri) return;
+  try {
+    new File(uri).delete();
+  } catch {
+    // La captura vive en la caché privada de la cámara.
+  }
+}
 
 // Una sola pantalla (y una sola instancia de CameraView) maneja ambos
 // lados del DNI. Dos pantallas separadas, cada una montando su propio
@@ -42,10 +52,22 @@ export default function PantallaCapturaDni() {
   const camaraRef = useRef<CameraView>(null);
   const dniFrenteRef = useRef<string | null>(null);
   const reversoBloqueado = useRef(false);
+  const activa = useRef(true);
+  const temporizador = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+
+  useEffect(() => {
+    activa.current = true;
+    return () => {
+      activa.current = false;
+      clearTimeout(temporizador.current);
+    };
+  }, []);
 
   // Se descarta todo lo capturado hasta ahora para que un escaneo a medias
   // nunca se filtre a un intento posterior.
   const descartarYVolver = () => {
+    activa.current = false;
+    clearTimeout(temporizador.current);
     setFotoFrenteDni(null);
     setNumeroFrenteDni(null);
     setDniEscaneado(null);
@@ -56,8 +78,11 @@ export default function PantallaCapturaDni() {
   const capturarFrente = async () => {
     if (estado === 'busy') return;
     setEstado('busy');
+    let uri: string | undefined;
     try {
       const foto = await camaraRef.current?.takePictureAsync({ quality: 0.85, base64: true });
+      uri = foto?.uri;
+      if (!activa.current) return;
       if (!foto?.uri || !foto.base64) {
         setEstado('retry');
         setFallosFrente((n) => n + 1);
@@ -65,6 +90,7 @@ export default function PantallaCapturaDni() {
       }
 
       const analisis = await analizarFrenteDni(foto.uri);
+      if (!activa.current) return;
       if (!analisis.dni || analisis.age === null) {
         setEstado('retry');
         setFallosFrente((n) => n + 1);
@@ -81,49 +107,65 @@ export default function PantallaCapturaDni() {
       dniFrenteRef.current = analisis.dni;
       setFallosFrente(0);
       setEstado('success');
-      setTimeout(() => {
+      temporizador.current = setTimeout(() => {
         setEstado('idle');
         setFase('back');
       }, 700);
     } catch {
+      if (!activa.current) return;
       setEstado('retry');
       setFallosFrente((n) => n + 1);
+    } finally {
+      borrarCapturaTemporal(uri);
     }
   };
 
   // istanbul ignore next
-  const alEscanearReverso = (resultado: { data: string }) => {
-    if (fase !== 'back' || reversoBloqueado.current) return;
-    reversoBloqueado.current = true;
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-    const analizado = analizarCodigoBarrasDni(resultado.data);
-
-    const rechazarYReintentar = (espera: number) => {
+  const procesarReverso = (analizado: DatosDniCapturado) => {
+    if (!activa.current) return;
+    if (!analizado.dni || analizado.dni !== dniFrenteRef.current) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => {});
       setEstado('retry');
-      setPista(t('dniCapture.retry'));
+      setPista(t(analizado.dni ? 'dniCapture.differentDni' : 'dniCapture.retryBack'));
       setFallosReverso((n) => n + 1);
-      setTimeout(() => {
+      temporizador.current = setTimeout(() => {
         setEstado('idle');
         setPista(null);
         reversoBloqueado.current = false;
-      }, espera);
-    };
-
-    if (!analizado.dni) {
-      rechazarYReintentar(1200);
-      return;
-    }
-    if (dniFrenteRef.current && analizado.dni !== dniFrenteRef.current) {
-      rechazarYReintentar(1500);
+      }, 1300);
       return;
     }
 
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
     setFallosReverso(0);
     setDniEscaneado(analizado);
     setPista(t('dniCapture.detectedFallback', { dni: analizado.dni }));
     setEstado('success');
-    setTimeout(() => nav.replace('Register'), 700);
+    temporizador.current = setTimeout(() => nav.replace('Register'), 700);
+  };
+
+  const alEscanearReverso = (resultado: { data: string }) => {
+    if (fase !== 'back' || reversoBloqueado.current || !activa.current) return;
+    const { dni, nombres, apellidoPaterno, apellidoMaterno } = analizarCodigoBarrasDni(resultado.data);
+    if (!dni || dni !== dniFrenteRef.current) return;
+    reversoBloqueado.current = true;
+    procesarReverso({ dni, nombres, apellidoPaterno, apellidoMaterno });
+  };
+
+  const capturarReverso = async () => {
+    if (reversoBloqueado.current || !activa.current) return;
+    reversoBloqueado.current = true;
+    setEstado('busy');
+    let uri: string | undefined;
+    try {
+      uri = (await camaraRef.current?.takePictureAsync({ quality: 0.85 }))?.uri;
+      const dni = uri ? await analizarReversoDni(uri) : null;
+      procesarReverso({ dni: dni ?? undefined });
+    } catch {
+      procesarReverso({});
+    } finally {
+      borrarCapturaTemporal(uri);
+    }
   };
 
   if (!permiso) return <View style={{ flex: 1, backgroundColor: '#08131F' }} />;
@@ -208,15 +250,20 @@ export default function PantallaCapturaDni() {
           )}
         </View>
 
-        {fase === 'front' && (
+        {estado !== 'success' && (
           <View style={{ paddingHorizontal: 20 }}>
             {estado === 'busy' ? (
               <View style={{ alignItems: 'center', gap: 10 }}>
                 <ActivityIndicator color="#E7CE92" />
                 <Text style={{ color: 'rgba(255,255,255,.7)', fontFamily: fuentes.bodyMed, fontSize: 12 }}>{t('dniCapture.reading')}</Text>
               </View>
-            ) : estado === 'success' ? null : (
-              <BotonDorado label={estado === 'retry' ? t('dniCapture.retakePhoto') : t('dniCapture.takePhoto')} icon="photo_camera" onPress={capturarFrente} />
+            ) : (
+              <BotonDorado
+                label={t(fase === 'back' ? 'dniCapture.readBack' : estado === 'retry' ? 'dniCapture.retakePhoto' : 'dniCapture.takePhoto')}
+                icon="photo_camera"
+                onPress={fase === 'back' ? capturarReverso : capturarFrente}
+                disabled={fase === 'back' && estado === 'retry'}
+              />
             )}
           </View>
         )}

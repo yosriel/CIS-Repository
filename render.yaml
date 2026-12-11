@@ -12,6 +12,8 @@ services:
     envVars:
       - key: NODE_ENV
         value: production
+      - key: NOVABANK_DEMO_PAYMENTS
+        value: "1"
       - key: NODE_VERSION
         value: "24.24.0"
       - key: TRUST_PROXY_HOPS

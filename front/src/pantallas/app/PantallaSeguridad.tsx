@@ -23,7 +23,7 @@ export default function PantallaSeguridad() {
   const nav = useNavigation<any>();
   const { tema } = usarTema();
   const { t } = usarIdioma();
-  const { alertas, alternarAlerta, modoPanico, abrirPanico, cerrarPanico, sesiones, cargarSeguridad } = usarEstadoApp();
+  const { alertas, alternarAlerta, modoPanico, abrirPanico, cerrarPanico, sesiones, cargarSeguridad, tarjetaBloqueada } = usarEstadoApp();
   const [confirmarPanico, setConfirmarPanico] = useState(false);
 
   useEffect(() => {
@@ -122,7 +122,7 @@ export default function PantallaSeguridad() {
           insignia={otrasSesiones > 0 ? String(otrasSesiones) : undefined}
           alPresionar={() => nav.navigate('Devices')}
         />
-        <FilaModulo icono="place" etiqueta={t('security.limitsGeo')} descripcion={t('security.limitsGeoDesc')} alPresionar={() => nav.navigate('Limits')} ultimo />
+        <FilaModulo icono="place" etiqueta={t('security.limitsGeo')} descripcion={tarjetaBloqueada ? t('card.actionsBlocked') : t('security.limitsGeoDesc')} alPresionar={tarjetaBloqueada ? undefined : () => nav.navigate('Limits')} ultimo />
       </View>
 
       <View style={{ marginTop: 16, borderRadius: 24, backgroundColor: tema.superficie, borderWidth: 1, borderColor: tema.linea, padding: 22 }}>
