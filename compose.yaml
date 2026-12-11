@@ -81,6 +81,7 @@ services:
 
   cadvisor:
     image: ghcr.io/google/cadvisor:v0.61.1
+    cgroup: host
     read_only: true
     tmpfs:
       - /tmp

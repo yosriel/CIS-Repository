@@ -24,6 +24,8 @@ La API, el buzón y Prometheus se publican en loopback. La base, el comparador y
 
 Prometheus recopila el endpoint autenticado `/internal/metrics` de la API y cAdvisor recoge CPU, memoria, filesystem y red por contenedor. El puerto de cAdvisor no se publica; consulta los recursos con `python3 laboratorio/monitoreo/capturar_metricas.py`, que falla si no encuentra alguna serie requerida. cAdvisor necesita acceso de lectura al filesystem, cgroups y socket de Docker del equipo; ejecuta este laboratorio sólo en un host controlado. La API exporta métricas sin datos personales y exige el token privado que genera `preparar.py`.
 
+La capacidad y el espacio libre del sistema de archivos se verifican desde la API. Si el motor de almacenamiento de Docker omite el uso por contenedor, el reporte conserva esas mediciones e identifica la fuente.
+
 El modo `NOVABANK_LAB=1` se admite exclusivamente en desarrollo. La consulta de documento expone los casos ficticios `00000001` y `00000002`. Mailpit captura OTP, mensajes de recuperación y estados de cuenta. El comparador utiliza YuNet y SFace con modelos de una revisión fija e integridad SHA-256. La comparación de similitud sirve para pruebas controladas de rostro. Verificar presencia, determinar identidad legal o habilitar biometría para usuarios reales requiere una integración evaluada para ese propósito. [Modelos de OpenCV](https://github.com/opencv/opencv_zoo/tree/48b10fa505aeb51fbd127fc60a5c660040e823b7/models).
 
 ## App Android

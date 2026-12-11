@@ -25,6 +25,7 @@ CONSULTAS = {
     "contenedor_red_tx": 'container_network_transmit_bytes_total{container_label_com_docker_compose_service="api"}',
     "solicitudes_http": 'http_requests_total{job="novabank_api"}',
 }
+DISCO_DEL_CONTENEDOR = "contenedor_disco"
 
 
 def consultar(expr):
@@ -41,7 +42,12 @@ def tomar_muestra():
 
 
 def asegurar_muestra(muestras):
-    faltantes = [nombre for nombre, valores in muestras.items() if not valores]
+    # Some Docker storage backends omit per-container filesystem usage.
+    # The application filesystem capacity and free space remain required.
+    faltantes = [
+        nombre for nombre, valores in muestras.items()
+        if not valores and nombre != DISCO_DEL_CONTENEDOR
+    ]
     if faltantes:
         raise RuntimeError("Faltan muestras de telemetría: " + ", ".join(faltantes))
     if any(float(muestra["value"][1]) != 1 for muestra in muestras["api"]):
@@ -58,6 +64,7 @@ def resumen(muestras):
         solicitudes[estado] = solicitudes.get(estado, 0) + int(float(muestra["value"][1]))
     filesystem_total = max(valores("filesystem_tamano"))
     filesystem_disponible = min(valores("filesystem_disponible"))
+    disco_contenedor = valores(DISCO_DEL_CONTENEDOR)
     return {
         "utc": datetime.now(timezone.utc).isoformat(),
         "fuente": "Prometheus del laboratorio Docker; API y cAdvisor",
@@ -73,7 +80,8 @@ def resumen(muestras):
         "contenedor_api": {
             "cpu_segundos_acumulados": max(valores("contenedor_cpu")),
             "memoria_working_set_bytes": max(valores("contenedor_memoria")),
-            "filesystem_usado_bytes": max(valores("contenedor_disco")),
+            "filesystem_usado_bytes": max(disco_contenedor, default=None),
+            "fuente_disco": "cAdvisor" if disco_contenedor else "filesystem de la API en la sección api",
             "red_recibida_bytes_acumulados": sum(valores("contenedor_red_rx")),
             "red_enviada_bytes_acumulados": sum(valores("contenedor_red_tx")),
         },
@@ -94,7 +102,10 @@ def main():
         except (OSError, URLError, RuntimeError, ValueError, KeyError) as error:
             ultima = error
             time.sleep(3)
-    print(f"No se pudo completar la validación de métricas: {ultima}", file=sys.stderr)
+    mensaje = f"No se pudo completar la validación de métricas: {ultima}"
+    if os.getenv("GITHUB_ACTIONS") == "true":
+        print(f"::error title=Métricas del laboratorio::{mensaje}")
+    print(mensaje, file=sys.stderr)
     raise SystemExit(1)
 
 
