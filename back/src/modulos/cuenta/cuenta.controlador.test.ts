@@ -35,7 +35,7 @@ describe("controlador de cuentas", () => {
     (servicio.revelarCvv as jest.Mock).mockResolvedValue({ cvv: "123" });
 
     const resBloqueo = response();
-    await manejadorBloqueoTarjeta(request({ blocked: true }) as never, resBloqueo as never);
+    await manejadorBloqueoTarjeta(request({ blocked: true, otpCode: "123456" }) as never, resBloqueo as never);
     expect(resBloqueo.json).toHaveBeenCalledWith({ cardBlocked: true });
 
     const resPago = response();

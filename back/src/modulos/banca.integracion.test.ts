@@ -19,6 +19,8 @@ integracion("flujos bancarios por HTTP y PostgreSQL", () => {
   const emailA = `a-${sufijo}@example.test`;
   const emailB = `b-${sufijo}@example.test`;
   const emailNuevo = `nuevo-${sufijo}@example.test`;
+  const dniA = String(Number.parseInt(sufijo.slice(0, 8), 16) % 100_000_000).padStart(8, "0");
+  const dniB = String((Number(dniA) + 1) % 100_000_000).padStart(8, "0");
   const clave = "ClaveInicial1!";
   let a: { id: string; cuenta: string; auth: string };
   let b: { id: string; cuenta: string; auth: string };
@@ -29,7 +31,7 @@ integracion("flujos bancarios por HTTP y PostgreSQL", () => {
       data: {
         email,
         fullName: "Cuenta de prueba",
-        dni: "12345678",
+        dni: inicial === "1" ? dniA : dniB,
         passwordHash: await bcrypt.hash(clave, 4),
         account: {
           create: {
@@ -177,7 +179,7 @@ integracion("flujos bancarios por HTTP y PostgreSQL", () => {
     await request(app).post("/api/statements/send").set("Authorization", a.auth).send(body).expect(204);
     const envio = correoSimulado.mock.lastCall!;
     expect(envio[0]).toBe(emailA);
-    expect(envio[2]).not.toContain("12345678");
+    expect(envio[2]).not.toContain(dniA);
     const pdf = Buffer.from(envio[3]![0].content, "base64").toString("latin1");
     expect(pdf).toMatch(/^%PDF-1\.7/);
     expect(pdf).toContain("/AESV3");

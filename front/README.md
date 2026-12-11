@@ -34,7 +34,14 @@ npm audit
 
 El APK de depuración se genera en `android/app/build/outputs/apk/debug/app-debug.apk`. Las carpetas nativas se regeneran desde la configuración Expo.
 
-Para el APK distribuible, configura `EXPO_PUBLIC_API_URL` en el entorno `production` de EAS con la URL HTTPS del backend actualizado. Usa `npx eas-cli build --platform android --profile production` con la clave de firma del proyecto. El perfil valida la URL antes de compilar. Comprueba en un dispositivo físico que el servicio responda desde otra red y que el APK pueda iniciar sesión, recibir OTP de correo y completar los flujos con los proveedores configurados.
+Para generar el APK de distribución en Linux, instala Android Build Tools 36.0.0 y configura el JDK 21, `ANDROID_HOME`, la URL HTTPS del backend en `EXPO_PUBLIC_API_URL` y la clave de firma CIS fuera del repositorio. El almacén PKCS#12 y su archivo de contraseña deben estar en `~/.config/novabank-cis/android-signing/` como `cis-release.p12` y `cis-release.pass` (permisos `600`). También puedes definir `NOVABANK_SIGNING_DIR` para usar otra ruta.
+
+```bash
+export EXPO_PUBLIC_API_URL=https://api.example.org
+npm run build:release
+```
+
+El script compila con Gradle, aplica la firma CIS y valida el certificado, la alineación, el paquete y la versión. Deja el APK en `dist/NovaBank-CIS-<versión>-firma-CIS.apk`; nunca copies la clave ni la contraseña al repositorio. Para EAS, configura `EXPO_PUBLIC_API_URL` en el entorno `production` y conserva allí las credenciales de firma administradas por EAS. El perfil valida la URL antes de compilar.
 
 Para los flujos de demostración, usa una cuenta de desarrollo. En **Transferir**, completa el formulario y concede acceso a la ubicación en primer plano antes del OTP. La posición se usa en el teléfono. El servidor aplica el geocontrol por país de la IP.
 

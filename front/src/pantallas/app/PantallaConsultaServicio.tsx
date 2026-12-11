@@ -80,7 +80,7 @@ export default function PantallaConsultaServicio() {
       <Pantalla bg={tema.fondo}>
         <View style={{ paddingTop: 10, paddingBottom: 18 }}>
           <ComprobantePago
-            status={t('payment.serviceStatus')}
+            status={t('services.receiptPaid')}
             headline={t('payment.serviceHeadline')}
             entity={recibo.name}
             amount={dinero(recibo.amount)}

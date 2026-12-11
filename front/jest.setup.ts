@@ -47,6 +47,17 @@ jest.mock('expo-local-authentication', () => ({
   authenticateAsync: jest.fn(() => Promise.resolve({ success: false })),
 }));
 
+jest.mock('expo-location', () => ({
+  Accuracy: { Balanced: 3 },
+  requestForegroundPermissionsAsync: jest.fn(() => Promise.resolve({ granted: true, canAskAgain: true })),
+  hasServicesEnabledAsync: jest.fn(() => Promise.resolve(true)),
+  getCurrentPositionAsync: jest.fn(() => Promise.resolve({ coords: { latitude: -12.0464, longitude: -77.0428 } })),
+}));
+
+jest.mock('./src/estado/usarAutorizacionPago', () => ({
+  usarAutorizacionPago: () => ({ solicitar: (accion: () => Promise<void>) => accion(), dialogo: null }),
+}));
+
 jest.mock('@react-native-async-storage/async-storage', () => ({
   setItem: jest.fn(() => Promise.resolve()),
   getItem: jest.fn(() => Promise.resolve(null)),
