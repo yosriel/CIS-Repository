@@ -1,0 +1,23 @@
+{
+  "scope": "Node local, GET /health, sin DB",
+  "requests": 80,
+  "success": 80,
+  "errors": 0,
+  "elapsed_ms": 37,
+  "production_touched": false,
+  "muestras_por_funcion": {
+    "execute": 3,
+    "_addHeaderLine": 2,
+    "isZlibStream": 2,
+    "(anónima)": 2,
+    "(program)": 2,
+    "createSocket": 1,
+    "parsersCb": 1,
+    "listenSocketTimeout": 1,
+    "writeLatin1String": 1,
+    "removeListener": 1,
+    "once": 1,
+    "ClientRequest": 1
+  },
+  "muestras_totales": 37
+}

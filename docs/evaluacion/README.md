@@ -1,5 +1,7 @@
 # Evaluación de rendimiento, monitoreo y continuidad
 
+[Revalidación del 11 de diciembre de 2026](revalidacion-2026-12-11/README.md) con Neon Free, OpenCV, OTP real y APK firmado 1.0.2.
+
 **Proyecto:** NovaBank en CIS Repository  
 **Fecha:** 10-12-2026 (America/Lima)  
 **Entorno:** API `https://novabank-cis-api-zilo.onrender.com`, PostgreSQL Free de Render, APK Android 1.0.1 de demostración. La base contiene únicamente datos ficticios.  
