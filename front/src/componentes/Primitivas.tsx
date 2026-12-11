@@ -181,7 +181,7 @@ export function CasillasOtp({ value, length = 6 }: { value: string; length?: num
   const { tema } = usarTema();
   const caracteres = value.split('');
   return (
-    <View style={{ flexDirection: 'row', gap: 8 }}>
+    <View style={{ flexDirection: 'row', gap: 6, width: '100%' }}>
       {Array.from({ length }).map((_, i) => {
         const lleno = i < caracteres.length;
         const activo = i === caracteres.length;
@@ -190,8 +190,9 @@ export function CasillasOtp({ value, length = 6 }: { value: string; length?: num
             key={i}
             style={{
               flex: 1,
-              height: 60,
-              borderRadius: 14,
+              height: 54,
+              minWidth: 0,
+              borderRadius: 10,
               borderWidth: 1.5,
               borderColor: activo || lleno ? tema.dorado : tema.linea,
               backgroundColor: lleno ? tema.fondoSel : tema.superficie,
@@ -199,7 +200,7 @@ export function CasillasOtp({ value, length = 6 }: { value: string; length?: num
               justifyContent: 'center',
             }}
           >
-            <Text style={{ fontFamily: fuentes.headingBold, fontSize: 23, color: tema.tinta }}>{caracteres[i] ?? ''}</Text>
+            <Text adjustsFontSizeToFit numberOfLines={1} style={{ fontFamily: fuentes.headingBold, fontSize: 23, color: tema.tinta }}>{caracteres[i] ?? ''}</Text>
           </View>
         );
       })}

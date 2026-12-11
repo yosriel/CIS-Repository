@@ -30,10 +30,11 @@ Todos estos endpoints requieren `Authorization: Bearer <accessToken>`.
 | #20–#25 | `GET /api/security/limits` consulta los valores y `PUT` guarda `limitOnline`, `limitAtm`, `geoPeru` y `geoIntl` mientras la tarjeta está activa. Los topes se evalúan en 24 horas. `POST /api/withdrawals/otp/request` recibe `amount` y envía un OTP vinculado a ese monto. `POST /api/withdrawals` exige `amount` y `otpCode` antes de reservar el saldo. |
 | Tarjeta | `POST /api/account/reveal-cvv` y `POST /api/account/card-report` exigen tarjeta activa. Un reporte con `reason` igual a `theft` o `loss` registra un evento y bloquea la tarjeta. `POST /api/account/demo-card-debt` carga la deuda una vez si la demo de pagos está activa. |
 | #26–#27 | `GET /api/transactions?period=7d\|30d\|90d\|all&limit=50&cursor=ID` devuelve `items` y `nextCursor`. Sin período ni cursor se conserva el listado anterior. `GET /api/transactions/spending?period=30d` devuelve monto y cantidad por categoría de débito, además del total. Los períodos usan el calendario de Lima. |
-| #28 | `POST /api/statements/send` recibe `month`, `year` y `password` de 12–64 caracteres ASCII sin espacios. Envía un PDF AES-256 al correo registrado y devuelve 204 cuando el proveedor acepta el envío. |
+| #28 | `POST /api/statements/send` recibe `month` y `year`, y envía al correo registrado un PDF AES-256 cifrado con el DNI del titular. |
+| Reautenticación | `POST /api/auth/reauth` recibe `password` y confirma la contraseña de la sesión, con límite de intentos. `POST /api/account/card-block` recibe `blocked` y `otpCode` enviado al correo antes de bloquear o desbloquear. |
 | Auditoría | `POST /api/audit/events` acepta entre 1 y 50 eventos `screen_view` con el identificador `screen`. Requiere un token de acceso y guarda los eventos con el usuario de la sesión. Devuelve 204. |
 
-El código de confirmación es de un solo uso. El despliegue necesita Brevo o Resend para entregar OTP y estados de cuenta. Configura las credenciales en el servidor. Render recibe tráfico a través de Cloudflare y su balanceador; el Blueprint CIS configura `TRUST_PROXY_HOPS=2` para resolver la IP del cliente desde la cadena confiable. En producción las operaciones protegidas requieren un país reconocido.
+El código de confirmación es de un solo uso. El estado de cuenta se cifra con el DNI registrado, que el usuario debe usar para abrir el PDF. El despliegue necesita Brevo o Resend para entregar OTP y estados de cuenta. Configura las credenciales en el servidor. Render recibe tráfico a través de Cloudflare y su balanceador; el Blueprint CIS configura `TRUST_PROXY_HOPS=2` para resolver la IP del cliente desde la cadena confiable. En producción las operaciones protegidas requieren un país reconocido.
 
 ## Verificación
 

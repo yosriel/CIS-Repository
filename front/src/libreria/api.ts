@@ -187,8 +187,8 @@ export const accountApi = {
     return authedRequest('/api/account');
   },
 
-  async setCardBlocked(blocked: boolean): Promise<{ cardBlocked: boolean }> {
-    return authedRequest('/api/account/card-block', { method: 'POST', body: JSON.stringify({ blocked }) });
+  async setCardBlocked(blocked: boolean, otpCode: string): Promise<{ cardBlocked: boolean }> {
+    return authedRequest('/api/account/card-block', { method: 'POST', body: JSON.stringify({ blocked, otpCode }) });
   },
 
   async reportarTarjeta(reason: 'theft' | 'loss'): Promise<{ cardBlocked: boolean }> {
@@ -394,8 +394,8 @@ export const securityApi = {
 };
 
 export const statementsApi = {
-  async send(month: number, year: number, password: string) {
-    await authedRequest('/api/statements/send', { method: 'POST', body: JSON.stringify({ month, year, password }) });
+  async send(month: number, year: number) {
+    await authedRequest('/api/statements/send', { method: 'POST', body: JSON.stringify({ month, year }) });
   },
 };
 
@@ -492,6 +492,9 @@ export const auditApi = {
 };
 
 export const authApi = {
+  async verificarContrasena(password: string): Promise<void> {
+    await authedRequest('/api/auth/reauth', { method: 'POST', body: JSON.stringify({ password }) });
+  },
   async register(input: {
     email: string;
     password: string;

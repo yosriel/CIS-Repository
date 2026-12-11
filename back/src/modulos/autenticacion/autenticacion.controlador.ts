@@ -1,4 +1,5 @@
 import { Request, Response } from "express";
+import { z } from "zod";
 import {
   esquemaLoginFacial,
   esquemaLogin,
@@ -28,6 +29,12 @@ export async function manejadorLoginFacial(peticion: Request, respuesta: Respons
   const entrada = esquemaLoginFacial.parse(peticion.body);
   const resultado = await servicioAuth.iniciarSesionConRostro(entrada, obtenerMeta(peticion));
   respuesta.status(200).json(resultado);
+}
+
+export async function manejadorVerificarContrasena(peticion: SolicitudAutenticada, respuesta: Response) {
+  const { password } = z.object({ password: z.string().min(1).max(128) }).strict().parse(peticion.body);
+  await servicioAuth.verificarContrasenaActual(peticion.user!.id, password);
+  respuesta.status(204).end();
 }
 
 export async function manejadorSolicitarRestablecerContrasena(peticion: Request, respuesta: Response) {

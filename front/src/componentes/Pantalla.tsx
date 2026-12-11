@@ -22,6 +22,7 @@ export default function Pantalla({ children, scroll = true, padded = true, bg, s
       contentContainerStyle={[padded && styles.padded, { paddingBottom: 40 }, contentStyle]}
       showsVerticalScrollIndicator={false}
       keyboardShouldPersistTaps="handled"
+      automaticallyAdjustKeyboardInsets
     >
       {children}
     </ScrollView>

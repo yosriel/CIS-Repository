@@ -9,11 +9,11 @@ export async function manejadorObtenerCuenta(peticion: SolicitudAutenticada, res
   respuesta.json(resumen);
 }
 
-const esquemaBloqueoTarjeta = z.object({ blocked: z.boolean() });
+const esquemaBloqueoTarjeta = z.strictObject({ blocked: z.boolean(), otpCode: z.string().regex(/^\d{6}$/) });
 
 export async function manejadorBloqueoTarjeta(peticion: SolicitudAutenticada, respuesta: Response) {
-  const { blocked } = esquemaBloqueoTarjeta.parse(peticion.body);
-  const tarjetaBloqueada = await servicioCuenta.establecerBloqueoTarjeta(peticion.user!.id, blocked, obtenerMetaSolicitud(peticion));
+  const { blocked, otpCode } = esquemaBloqueoTarjeta.parse(peticion.body);
+  const tarjetaBloqueada = await servicioCuenta.establecerBloqueoTarjeta(peticion.user!.id, blocked, otpCode, obtenerMetaSolicitud(peticion));
   respuesta.json({ cardBlocked: tarjetaBloqueada });
 }
 

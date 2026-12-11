@@ -158,9 +158,11 @@ export async function cargarDeudaDemo(idUsuario: string) {
   return obtenerResumenCuenta(idUsuario);
 }
 
-export async function establecerBloqueoTarjeta(idUsuario: string, bloqueada: boolean, metaSolicitud?: MetaSolicitud) {
+export async function establecerBloqueoTarjeta(idUsuario: string, bloqueada: boolean, codigoOtp: string, metaSolicitud?: MetaSolicitud) {
   const cuenta = await prisma.account.findUnique({ where: { userId: idUsuario } });
   if (!cuenta) throw new ErrorHttp(404, "Cuenta no encontrada");
+  const usuario = await prisma.user.findUniqueOrThrow({ where: { id: idUsuario }, select: { email: true } });
+  await verificarOtpPerfil(usuario.email, codigoOtp);
   const actualizada = await prisma.account.update({ where: { userId: idUsuario }, data: { cardBlocked: bloqueada } });
   await registrarAuditoria({
     userId: idUsuario,

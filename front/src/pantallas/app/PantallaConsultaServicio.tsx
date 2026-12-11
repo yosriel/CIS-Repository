@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -14,6 +14,8 @@ import { usarEstadoApp } from '../../estado/ContextoEstadoApp';
 import { ListaParametrosRaiz } from '../../navegacion/tipos';
 import { ServiceBill } from '../../estado/tipos';
 import { usarIdioma } from '../../i18n/ContextoIdioma';
+import { usarAutorizacionPago } from '../../estado/usarAutorizacionPago';
+import { usarBarraNavegacion } from '../../navegacion/ContextoBarra';
 
 type Ruta = RouteProp<ListaParametrosRaiz, 'ServiceLookup'>;
 
@@ -25,6 +27,8 @@ export default function PantallaConsultaServicio() {
   const { tema } = usarTema();
   const { t } = usarIdioma();
   const { disponible, afiliarServicio, pagarRecibo } = usarEstadoApp();
+  const { solicitar: autorizarPago, dialogo: dialogoAutorizacion } = usarAutorizacionPago();
+  const mostrarBarra = usarBarraNavegacion();
 
   const [numeroSuministro, setNumeroSuministro] = useState('');
   const [cargando, setCargando] = useState(false);
@@ -32,6 +36,11 @@ export default function PantallaConsultaServicio() {
   const [recibo, setRecibo] = useState<ServiceBill | null>(null);
   const [pagando, setPagando] = useState(false);
   const [pagado, setPagado] = useState(false);
+
+  useEffect(() => {
+    mostrarBarra(!pagado);
+    return () => mostrarBarra(true);
+  }, [mostrarBarra, pagado]);
 
   const consultar = async (suministro = numeroSuministro) => {
     if (cargando || !suministro.trim()) return;
@@ -48,15 +57,17 @@ export default function PantallaConsultaServicio() {
 
   const enviarPago = async () => {
     if (!recibo || pagando) return;
-    setPagando(true);
-    setError(null);
-    const resultado = await pagarRecibo(recibo.id);
-    setPagando(false);
-    if (!resultado.ok) {
-      setError(resultado.message);
-      return;
-    }
-    setPagado(true);
+    await autorizarPago(async () => {
+      setPagando(true);
+      setError(null);
+      const resultado = await pagarRecibo(recibo.id);
+      setPagando(false);
+      if (!resultado.ok) {
+        setError(resultado.message);
+        return;
+      }
+      setPagado(true);
+    });
   };
 
   if (recibo && pagado) {
@@ -71,7 +82,7 @@ export default function PantallaConsultaServicio() {
             {t('services.receiptPaidBody', { name: recibo.name, amount: dinero(recibo.amount) })}
           </Text>
           <Text style={{ marginTop: 8, color: tema.medio }}>{t('serviceLookup.balance', { amount: dinero(disponible) })}</Text>
-          <BotonFantasma label={t('serviceLookup.backToServices')} onPress={() => nav.navigate('Services')} style={{ marginTop: 24, width: 240 }} />
+          <BotonFantasma label={t('services.backHome')} onPress={() => nav.navigate('Main' as never)} style={{ marginTop: 24, width: '100%' }} />
         </View>
       </Pantalla>
     );
@@ -127,7 +138,7 @@ export default function PantallaConsultaServicio() {
           <Text style={{ marginTop: 6, textAlign: 'center', fontFamily: fuentes.body, fontSize: 12.5, lineHeight: 18, color: tema.suave }}>
             {t('serviceLookup.upToDateBody', { supply: recibo.supplyNumber })}
           </Text>
-          <BotonFantasma label={t('serviceLookup.backToServices')} onPress={() => nav.navigate('Services')} style={{ marginTop: 18, width: 220 }} />
+          <BotonFantasma label={t('serviceLookup.backToServices')} onPress={() => nav.navigate('Services')} style={{ marginTop: 18, width: '100%' }} />
         </View>
       ) : (
         <View style={{ marginTop: 22 }}>
@@ -161,6 +172,7 @@ export default function PantallaConsultaServicio() {
           />
         </View>
       )}
+      {dialogoAutorizacion}
     </Pantalla>
   );
 }

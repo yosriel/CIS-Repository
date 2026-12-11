@@ -608,10 +608,18 @@ export function usarEstadoAppInterno() {
     setExpirado(false);
   }, []);
 
-  const solicitarBloqueoTarjeta = useCallback(async (next: boolean) => {
+  const solicitarBloqueoTarjeta = useCallback(async (next: boolean, otpCode?: string) => {
+    if (!otpCode) {
+      try {
+        await profileApi.requestOtp();
+        return { ok: false as const, message: 'Ingresa el código enviado a tu correo en la pantalla de Tarjeta.' };
+      } catch (err) {
+        return { ok: false as const, message: err instanceof ApiError ? err.message : 'No se pudo enviar el código.' };
+      }
+    }
     setCardBlocked(next); // optimistic — reconciled from the server response
     try {
-      const res = await accountApi.setCardBlocked(next);
+      const res = await accountApi.setCardBlocked(next, otpCode);
       setCardBlocked(res.cardBlocked);
       return { ok: true as const };
     } catch (err) {

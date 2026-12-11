@@ -10,6 +10,7 @@ import PantallaTransferencia from '../pantallas/app/PantallaTransferencia';
 import PantallaNotificaciones from '../pantallas/app/PantallaNotificaciones';
 import PantallaPerfil from '../pantallas/app/PantallaPerfil';
 import { usarIdioma } from '../i18n/ContextoIdioma';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 const Tab = createBottomTabNavigator<ListaParametrosPestanas>();
 
@@ -25,6 +26,7 @@ export default function PestanasApp() {
   const { tema, oscuro } = usarTema();
   const { t } = usarIdioma();
   const colorActivo = oscuro ? '#E7CE92' : '#133A63';
+  const insets = useSafeAreaInsets();
 
   return (
     <Tab.Navigator
@@ -33,13 +35,16 @@ export default function PestanasApp() {
         tabBarActiveTintColor: colorActivo,
         tabBarInactiveTintColor: tema.suave,
         tabBarStyle: {
+          display: 'none',
           backgroundColor: tema.superficie,
           borderTopColor: tema.linea,
           borderTopWidth: 1,
-          height: 86,
-          paddingTop: 8,
+          minHeight: 58 + insets.bottom,
+          paddingTop: 7,
+          paddingBottom: Math.max(insets.bottom, 6),
+          elevation: 10,
         },
-        tabBarLabelStyle: { fontFamily: fuentes.bodyBold, fontSize: 10 },
+        tabBarLabelStyle: { fontFamily: fuentes.bodyBold, fontSize: 10, includeFontPadding: false },
       }}
     >
       {PESTANAS.map((pestana) => (

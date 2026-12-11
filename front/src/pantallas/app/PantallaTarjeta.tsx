@@ -35,6 +35,8 @@ export default function PantallaTarjeta() {
   const [verificandoCvv, setVerificandoCvv] = useState(false);
   const [actualizando, setActualizando] = useState(false);
   const [errorTarjeta, setErrorTarjeta] = useState<string | null>(null);
+  const [codigoBloqueo, setCodigoBloqueo] = useState('');
+  const [accionBloqueo, setAccionBloqueo] = useState<boolean | null>(null);
   const refEntradaCvv = useRef<TextInput>(null);
   const sesionCvv = useRef(0);
 
@@ -63,6 +65,23 @@ export default function PantallaTarjeta() {
     } finally {
       setActualizando(false);
     }
+  };
+
+  const pedirCodigoBloqueo = async (bloquear: boolean) => {
+    setErrorTarjeta(null);
+    setCodigoBloqueo('');
+    setAccionBloqueo(bloquear);
+    const resultado = await solicitarOtpPerfil();
+    if (!resultado.ok) setErrorTarjeta(resultado.message);
+  };
+
+  const confirmarBloqueo = async () => {
+    if (accionBloqueo === null || codigoBloqueo.length !== 6) return;
+    await actualizarTarjeta(async () => {
+      const resultado = await solicitarBloqueoTarjeta(accionBloqueo, codigoBloqueo);
+      if (resultado.ok) setAccionBloqueo(null);
+      return resultado;
+    });
   };
 
   const abrirControl = async (clave: string) => {
@@ -148,11 +167,18 @@ export default function PantallaTarjeta() {
         </View>
         <Interruptor value={tarjetaBloqueada} onChange={(siguiente) => {
           if (actualizando) return;
-          if (siguiente) setConfirmarAbierto(true);
-          else actualizarTarjeta(() => solicitarBloqueoTarjeta(false));
+          pedirCodigoBloqueo(siguiente);
         }} />
       </View>
       {errorTarjeta && <Text accessibilityRole="alert" style={{ marginTop: 8, color: tema.rojo }}>{errorTarjeta}</Text>}
+      {accionBloqueo !== null && (
+        <View style={{ marginTop: 14, padding: 16, borderRadius: 16, backgroundColor: tema.superficie, gap: 10 }}>
+          <Text style={{ color: tema.tinta }}>{t('card.blockOtpDescription')}</Text>
+          <TextInput value={codigoBloqueo} onChangeText={(v) => setCodigoBloqueo(v.replace(/\D/g, '').slice(0, 6))} keyboardType="number-pad" maxLength={6} placeholder={t('card.blockOtpLabel')} style={{ borderWidth: 1, borderColor: tema.linea, borderRadius: 12, padding: 12, color: tema.tinta }} />
+          <BotonPrimario disabled={codigoBloqueo.length !== 6 || actualizando} label={t(accionBloqueo ? 'card.confirmBlock' : 'card.confirmUnblock')} onPress={confirmarBloqueo} />
+          <BotonFantasma label={t('card.cancel')} onPress={() => { setAccionBloqueo(null); setCodigoBloqueo(''); }} />
+        </View>
+      )}
 
       <View style={{ marginTop: 16, borderRadius: 20, backgroundColor: tema.superficie, borderWidth: 1, borderColor: tema.linea, paddingHorizontal: 14 }}>
         {CONTROLES.map((control, i) => {
@@ -193,10 +219,7 @@ export default function PantallaTarjeta() {
         </Text>
         <BotonPeligro
           label={t('card.yesBlock')}
-          onPress={() => {
-            actualizarTarjeta(() => solicitarBloqueoTarjeta(true));
-            setConfirmarAbierto(false);
-          }}
+          onPress={() => { setConfirmarAbierto(false); pedirCodigoBloqueo(true); }}
           style={{ marginTop: 22 }}
         />
         <BotonFantasma label={t('card.cancel')} onPress={() => setConfirmarAbierto(false)} style={{ marginTop: 10 }} />

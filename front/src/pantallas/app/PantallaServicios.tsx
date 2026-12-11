@@ -15,29 +15,41 @@ import { usarEstadoApp } from '../../estado/ContextoEstadoApp';
 import { ServiceBill } from '../../estado/tipos';
 import { ListaParametrosRaiz } from '../../navegacion/tipos';
 import { usarIdioma } from '../../i18n/ContextoIdioma';
+import { usarAutorizacionPago } from '../../estado/usarAutorizacionPago';
+import { usarBarraNavegacion } from '../../navegacion/ContextoBarra';
 
 export default function PantallaServicios() {
   const nav = useNavigation<NativeStackNavigationProp<ListaParametrosRaiz>>();
   const { tema } = usarTema();
   const { t } = usarIdioma();
   const { servicios, disponible, pagarRecibo, suspenderRecibo, reanudarRecibo } = usarEstadoApp();
+  const { solicitar: autorizarPago, dialogo: dialogoAutorizacion } = usarAutorizacionPago();
+  const mostrarBarra = usarBarraNavegacion();
   const [seleccionado, setSeleccionado] = useState<ServiceBill | null>(null);
   const [listo, setListo] = useState(false);
   const [pagando, setPagando] = useState(false);
   const [alternando, setAlternando] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  React.useEffect(() => {
+    mostrarBarra(!listo);
+    return () => mostrarBarra(true);
+  }, [mostrarBarra, listo]);
 
   const enviar = async () => {
     if (!seleccionado || pagando) return;
-    setPagando(true);
-    setError(null);
-    const resultado = await pagarRecibo(seleccionado.id);
-    setPagando(false);
-    if (!resultado.ok) {
-      setError(resultado.message);
-      return;
-    }
-    setListo(true);
+    await autorizarPago(async () => {
+    await autorizarPago(async () => {
+      setPagando(true);
+      setError(null);
+      const resultado = await pagarRecibo(seleccionado.id);
+      setPagando(false);
+      if (!resultado.ok) {
+        setError(resultado.message);
+        return;
+      }
+      setListo(true);
+    });
+    });
   };
 
   // istanbul ignore next
@@ -65,14 +77,8 @@ export default function PantallaServicios() {
           <Text style={{ marginTop: 9, textAlign: 'center', fontFamily: fuentes.body, fontSize: 13.5, lineHeight: 19, color: tema.medio }}>
             {t('services.receiptPaidBody', { name: seleccionado.name, amount: dinero(seleccionado.amount) })}
           </Text>
-          <BotonFantasma
-            label={t('services.payAnother')}
-            onPress={() => {
-              setSeleccionado(null);
-              setListo(false);
-            }}
-            style={{ marginTop: 24, width: 220 }}
-          />
+          <BotonFantasma label={t('services.backHome')} onPress={() => nav.navigate('Main' as never)} style={{ marginTop: 24, width: '100%' }} />
+        {dialogoAutorizacion}
         </View>
       </Pantalla>
     );
@@ -97,7 +103,7 @@ export default function PantallaServicios() {
             label={alternando ? t('services.paying') : t('concierge.actionResume')}
             onPress={alternarSuspension}
             disabled={alternando}
-            style={{ marginTop: 18, width: 220 }}
+            style={{ marginTop: 18, width: '100%' }}
           />
         </View>
       </Pantalla>
@@ -176,6 +182,7 @@ export default function PantallaServicios() {
           disabled={alternando || pagando}
           style={{ marginTop: 10 }}
         />
+        {dialogoAutorizacion}
       </Pantalla>
     );
   }
@@ -191,6 +198,7 @@ export default function PantallaServicios() {
         <Icono name="search" size={19} color={tema.suave} />
         <Text style={{ fontFamily: fuentes.body, fontSize: 13.5, color: tema.suave }}>{t('services.searchPlaceholder')}</Text>
       </Pressable>
+      {dialogoAutorizacion}
 
       <Text style={{ marginTop: 20, fontFamily: fuentes.body, fontSize: 10, color: tema.suave, letterSpacing: 1.6, textTransform: 'uppercase' }}>{t('services.yourBills')}</Text>
       <View style={{ marginTop: 12, gap: 11 }}>

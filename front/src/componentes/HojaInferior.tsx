@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import { Animated, Dimensions, Easing, KeyboardAvoidingView, Modal, Pressable, StyleSheet, View } from 'react-native';
+import { Animated, Dimensions, Easing, KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { usarTema } from '../tema/ContextoTema';
 import { radios } from '../tema/estilos';
@@ -51,7 +51,9 @@ export default function HojaInferior({
         <Animated.View style={{ transform: [{ translateY: trasladoY }] }}>
           <SafeAreaView edges={['bottom']} style={[styles.sheet, { backgroundColor: tema.superficie }]}>
             <View style={[styles.handle, { backgroundColor: tema.linea }]} />
-            {children}
+            <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} style={{ maxHeight: ALTO_PANTALLA * 0.78 }}>
+              {children}
+            </ScrollView>
           </SafeAreaView>
         </Animated.View>
       </KeyboardAvoidingView>

@@ -217,6 +217,13 @@ export async function iniciarSesion(entrada: EntradaLogin, metaSolicitud: MetaSo
   return { user: aUsuarioPublico(usuario), ...tokens };
 }
 
+export async function verificarContrasenaActual(idUsuario: string, password: string) {
+  const usuario = await prisma.user.findUnique({ where: { id: idUsuario, isActive: true }, select: { passwordHash: true } });
+  if (!usuario || !(await verificarContrasena(password, usuario.passwordHash))) {
+    throw new ErrorHttp(401, "La contraseña no es correcta");
+  }
+}
+
 export async function iniciarSesionConRostro(entrada: EntradaLoginFacial, metaSolicitud: MetaSolicitud) {
   const usuario = await prisma.user.findUnique({ where: { email: entrada.email }, include: { faceReference: true } });
 

@@ -47,16 +47,17 @@ function generarPdf(periodo: string, cuenta: string, movimientos: Transaction[],
   });
 }
 
-export async function enviarEstadoCuenta(userId: string, anio: number, mes: number, password: string) {
+export async function enviarEstadoCuenta(userId: string, anio: number, mes: number) {
   const desde = inicioMesLima(anio, mes);
   const hasta = inicioMesLima(anio, mes + 1);
   if (desde.getTime() > Date.now()) throw new ErrorHttp(400, "El mes seleccionado aún no comienza");
 
   const cuenta = await prisma.account.findUnique({
     where: { userId },
-    select: { id: true, accountNumber: true, createdAt: true, user: { select: { email: true } } },
+    select: { id: true, accountNumber: true, createdAt: true, user: { select: { email: true, dni: true } } },
   });
   if (!cuenta) throw new ErrorHttp(404, "Cuenta no encontrada");
+  if (!cuenta.user.dni) throw new ErrorHttp(409, "No hay un DNI asociado para proteger el estado de cuenta");
   if (hasta <= cuenta.createdAt) throw new ErrorHttp(400, "El mes es anterior a la apertura de la cuenta");
 
   const movimientos = await prisma.transaction.findMany({
@@ -67,11 +68,11 @@ export async function enviarEstadoCuenta(userId: string, anio: number, mes: numb
   if (movimientos.length > maxMovimientos) throw new ErrorHttp(422, "El período supera el máximo de movimientos por archivo");
 
   const periodo = `${anio}-${String(mes).padStart(2, "0")}`;
-  const pdf = await generarPdf(periodo, cuenta.accountNumber, movimientos, password);
+  const pdf = await generarPdf(periodo, cuenta.accountNumber, movimientos, cuenta.user.dni);
   await enviarCorreo(
     cuenta.user.email,
     `Estado de cuenta NovaBank · ${periodo}`,
-    "<p>Adjuntamos el estado de cuenta que solicitaste en NovaBank. Ábrelo con la contraseña que elegiste.</p>",
+    "<p>Adjuntamos el estado de cuenta que solicitaste en NovaBank. Ábrelo con tu número de DNI.</p>",
     [{ name: `novabank-${periodo}.pdf`, content: pdf.toString("base64") }]
   );
 }

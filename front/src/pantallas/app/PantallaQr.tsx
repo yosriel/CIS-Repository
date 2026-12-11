@@ -16,11 +16,15 @@ import { fuentes } from '../../tema/estilos';
 import { dinero } from '../../libreria/formato';
 import { usarEstadoApp } from '../../estado/ContextoEstadoApp';
 import { usarIdioma } from '../../i18n/ContextoIdioma';
+import { usarAutorizacionPago } from '../../estado/usarAutorizacionPago';
+import { usarBarraNavegacion } from '../../navegacion/ContextoBarra';
 
 export default function PantallaQr() {
   const nav = useNavigation();
   const { t } = usarIdioma();
   const { usuario, disponible, pagarQr, transacciones } = usarEstadoApp();
+  const { solicitar: autorizarPago, dialogo: dialogoAutorizacion } = usarAutorizacionPago();
+  const mostrarBarra = usarBarraNavegacion();
   const [pestana, setPestana] = useState<'scan' | 'mine'>('scan');
   const [permiso, solicitarPermiso] = useCameraPermissions();
   const [escaneado, setEscaneado] = useState<string | null>(null);
@@ -31,6 +35,10 @@ export default function PantallaQr() {
   const [errorGaleria, setErrorGaleria] = useState<string | null>(null);
   const [seleccionandoImagen, setSeleccionandoImagen] = useState(false);
   const bloqueado = useRef(false);
+  React.useEffect(() => {
+    mostrarBarra(!listo);
+    return () => mostrarBarra(true);
+  }, [mostrarBarra, listo]);
 
   const pagosQr = transacciones.filter((tx) => tx.category === 'qr').slice(0, 4);
 
@@ -80,15 +88,17 @@ export default function PantallaQr() {
 
   const enviar = async () => {
     if (pagando) return;
-    setPagando(true);
-    setError(null);
-    const resultado = await pagarQr(nombreComercio || t('qr.merchant'), montoNum);
-    setPagando(false);
-    if (!resultado.ok) {
-      setError(resultado.message);
-      return;
-    }
-    setListo(true);
+    await autorizarPago(async () => {
+      setPagando(true);
+      setError(null);
+      const resultado = await pagarQr(nombreComercio || t('qr.merchant'), montoNum);
+      setPagando(false);
+      if (!resultado.ok) {
+        setError(resultado.message);
+        return;
+      }
+      setListo(true);
+    });
   };
 
   return (
@@ -217,10 +227,11 @@ export default function PantallaQr() {
             </View>
             <Text style={{ marginTop: 16, fontFamily: fuentes.heading, fontSize: 19 }}>{t('qr.paymentDone')}</Text>
             <Text style={{ marginTop: 6, fontFamily: fuentes.body, fontSize: 12.5, color: '#5F6B78' }}>{t('qr.amountSent', { amount: dinero(montoNum) })}</Text>
-            <BotonPrimario label={t('qr.done')} onPress={cerrarHoja} style={{ marginTop: 18, width: '100%' }} />
+            <BotonPrimario label={t('services.backHome')} onPress={() => nav.navigate('Main' as never)} style={{ marginTop: 18, width: '100%' }} />
           </View>
         ) : null}
       </HojaInferior>
+      {dialogoAutorizacion}
     </View>
   );
 }

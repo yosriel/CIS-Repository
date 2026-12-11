@@ -19,6 +19,7 @@ import { ListaParametrosRaiz, ListaParametrosPestanas } from '../../navegacion/t
 import { usarIdioma } from '../../i18n/ContextoIdioma';
 import type { Payee } from '../../estado/tipos';
 import { withTimeout } from '../../libreria/api';
+import { usarBarraNavegacion } from '../../navegacion/ContextoBarra';
 
 type Navegacion = CompositeNavigationProp<NativeStackNavigationProp<ListaParametrosRaiz>, BottomTabNavigationProp<ListaParametrosPestanas>>;
 type Paso = 'form' | 'otp' | 'done' | 'error';
@@ -28,6 +29,7 @@ export default function PantallaTransferencia() {
   const { tema } = usarTema();
   const { t } = usarIdioma();
   const { destinatarios, disponible, tarjetaBloqueada, solicitarOtpTransferencia, ejecutarTransferencia, agregarDestinatario, editarDestinatario, eliminarDestinatario, otpRestante } = usarEstadoApp();
+  const mostrarBarra = usarBarraNavegacion();
 
   const [paso, setPaso] = useState<Paso>('form');
   const [agregandoDestinatario, setAgregandoDestinatario] = useState(false);
@@ -49,6 +51,10 @@ export default function PantallaTransferencia() {
   const [mostrarAjustes, setMostrarAjustes] = useState(false);
   const [comprobante, setComprobante] = useState<ComprobanteTransferencia | null>(null);
   const refEntrada = useRef<TextInput>(null);
+  React.useEffect(() => {
+    mostrarBarra(!(paso === 'done' || paso === 'error'));
+    return () => mostrarBarra(true);
+  }, [mostrarBarra, paso]);
 
   const destinatarioSeleccionado = destinatarios.find((p) => p.id === idDestinatario);
   const montoNum = Number(monto.replace(',', '.')) || 0;
@@ -334,7 +340,8 @@ export default function PantallaTransferencia() {
                 setErrorCodigo(null);
                 if (digitos.length === 6) enviarCodigo(digitos);
               }}
-              style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, opacity: 0 }}
+              style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, opacity: 0.02 }}
+              textContentType="oneTimeCode"
             />
           </View>
           {enviandoCodigo ? (

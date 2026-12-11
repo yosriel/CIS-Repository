@@ -10,15 +10,23 @@ import { fuentes } from '../../tema/estilos';
 import { dinero } from '../../libreria/formato';
 import { usarEstadoApp } from '../../estado/ContextoEstadoApp';
 import { usarIdioma } from '../../i18n/ContextoIdioma';
+import { usarAutorizacionPago } from '../../estado/usarAutorizacionPago';
+import { usarBarraNavegacion } from '../../navegacion/ContextoBarra';
 
 export default function PantallaPagarTarjeta() {
   const { tema } = usarTema();
   const { t } = usarIdioma();
   const { usuario, deudaTarjeta, pagoMinimo, lineaCredito, fechaCorte, pagarTarjeta, cargarDeudaDemo, deudaDemoDisponible, deudaEsDemo } = usarEstadoApp();
+  const { solicitar: autorizarPago, dialogo: dialogoAutorizacion } = usarAutorizacionPago();
+  const mostrarBarra = usarBarraNavegacion();
   const [plan, setPlan] = useState<'full' | 'min' | 'partial'>('full');
   const [pago, setPago] = useState<{ monto: number; saldo: number } | null>(null);
   const [pagando, setPagando] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  React.useEffect(() => {
+    mostrarBarra(!pago);
+    return () => mostrarBarra(true);
+  }, [mostrarBarra, pago]);
 
   const pctLinea = lineaCredito > 0 ? Math.min(100, Math.round((deudaTarjeta / lineaCredito) * 100)) : 0;
   const cuota = Math.min(deudaTarjeta, Math.max(0.01, Math.round(deudaTarjeta * 100 / 3) / 100));
@@ -31,15 +39,17 @@ export default function PantallaPagarTarjeta() {
   const enviar = async () => {
     if (pagando || deudaTarjeta <= 0) return;
     const monto = planes.find((opcion) => opcion.id === plan)!.amt;
-    setPagando(true);
-    setError(null);
-    const resultado = await pagarTarjeta(monto);
-    setPagando(false);
-    if (!resultado.ok) {
-      setError(resultado.message);
-      return;
-    }
-    setPago({ monto, saldo: resultado.saldo });
+    await autorizarPago(async () => {
+      setPagando(true);
+      setError(null);
+      const resultado = await pagarTarjeta(monto);
+      setPagando(false);
+      if (!resultado.ok) {
+        setError(resultado.message);
+        return;
+      }
+      setPago({ monto, saldo: resultado.saldo });
+    });
   };
 
   const cargarDemostracion = async () => {
@@ -62,7 +72,7 @@ export default function PantallaPagarTarjeta() {
           <Text style={{ marginTop: 9, textAlign: 'center', fontFamily: fuentes.body, fontSize: 13.5, lineHeight: 19, color: tema.medio }}>
             {t('payCard.paidDetails', { amount: dinero(pago.monto), balance: dinero(pago.saldo) })}
           </Text>
-          <BotonFantasma label={t('payCard.backToCard')} onPress={() => setPago(null)} style={{ marginTop: 24, width: 220 }} />
+          <BotonFantasma label={t('payCard.backToCard')} onPress={() => setPago(null)} style={{ marginTop: 24, width: '100%' }} />
         </View>
       </Pantalla>
     );
@@ -128,6 +138,7 @@ export default function PantallaPagarTarjeta() {
       {error ? (
         <Text style={{ marginTop: 12, color: '#C2352B', fontFamily: fuentes.bodyBold, fontSize: 12 }}>{error}</Text>
       ) : null}
+      {dialogoAutorizacion}
     </Pantalla>
   );
 }
