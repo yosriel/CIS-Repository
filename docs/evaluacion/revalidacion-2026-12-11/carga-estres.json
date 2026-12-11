@@ -1,0 +1,14 @@
+{
+  "url": "https://novabank-cis-api-zilo.onrender.com/health/db",
+  "start_utc": "2026-12-11T13:23:11.995415+00:00",
+  "end_utc": "2026-12-11T13:23:17.269863+00:00",
+  "concurrency": 40,
+  "requests": 120,
+  "success": 120,
+  "p50_ms": 297.9,
+  "p95_ms": 5260.11,
+  "p99_ms": 5260.89,
+  "max_ms": 5260.98,
+  "rps": 22.75,
+  "error_types": []
+}

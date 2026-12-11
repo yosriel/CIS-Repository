@@ -1,0 +1,21 @@
+{
+  "entorno": "API Node y Python 3.11 en cgroup de 512 MiB y 0,15 núcleos, PostgreSQL aislado",
+  "readiness_s": 4.988,
+  "coincidencias_http": [
+    200,
+    200
+  ],
+  "latencias_s": [
+    4.429,
+    3.917
+  ],
+  "rechazo_http": 422,
+  "rechazo_s": 1.086,
+  "cgroup": {
+    "MemoryCurrent": "448737280",
+    "MemoryPeak": "449294336",
+    "CPUQuotaPerSecUSec": "150ms",
+    "MemoryMax": "536870912"
+  },
+  "loopback_verificado": true
+}

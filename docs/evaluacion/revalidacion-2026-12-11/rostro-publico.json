@@ -1,0 +1,15 @@
+{
+  "utc": "2026-12-11T13:22:29.888106+00:00",
+  "origen": "API pública de Render",
+  "coincidencia": {
+    "http": 200,
+    "matched": true,
+    "segundos": 3.242
+  },
+  "sin_rostro": {
+    "http": 422,
+    "matched": null,
+    "segundos": 1.433
+  },
+  "datos": "Retrato sintético y documento ficticio"
+}
