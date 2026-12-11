@@ -1,9 +1,11 @@
-"""Comparación local para el laboratorio, sin persistencia ni salida a Internet."""
+"""Comparación local de rostros, sin persistencia ni salida a Internet."""
+import argparse
 import base64
 import binascii
 import json
 import math
 from http.server import BaseHTTPRequestHandler, HTTPServer
+from pathlib import Path
 
 import cv2
 import numpy as np
@@ -11,8 +13,9 @@ import numpy as np
 MAX_CUERPO = 8 * 1024 * 1024
 UMBRAL = 0.363
 cv2.setNumThreads(1)
-DETECTOR = cv2.FaceDetectorYN.create("yunet.onnx", "", (320, 320))
-RECONOCEDOR = cv2.FaceRecognizerSF.create("sface.onnx", "")
+MODELOS = Path(__file__).resolve().parent
+DETECTOR = cv2.FaceDetectorYN.create(str(MODELOS / "yunet.onnx"), "", (320, 320))
+RECONOCEDOR = cv2.FaceRecognizerSF.create(str(MODELOS / "sface.onnx"), "")
 
 
 def caracteristicas(imagen):
@@ -75,4 +78,7 @@ class Comparador(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    HTTPServer(("0.0.0.0", 8080), Comparador).serve_forever()
+    opciones = argparse.ArgumentParser()
+    opciones.add_argument("--host", default="127.0.0.1")
+    args = opciones.parse_args()
+    HTTPServer((args.host, 8080), Comparador).serve_forever()

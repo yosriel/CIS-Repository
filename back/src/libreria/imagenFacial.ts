@@ -2,6 +2,9 @@ import sharp from "sharp";
 import { ErrorHttp } from "../intermediarios/manejadorErrores";
 
 const MAX_BASE64 = 5 * 1024 * 1024;
+// Las capturas se usan una sola vez. Limitar la caché evita retener
+// decodificaciones grandes junto al modelo cuando ambos corren en Render.
+sharp.cache({ memory: 8, files: 0, items: 20 });
 
 export async function normalizarImagenFacial(entrada: string): Promise<string> {
   const base64 = entrada.replace(/^data:image\/(?:jpeg|png|webp);base64,/i, "");
