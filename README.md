@@ -10,6 +10,8 @@ Este repositorio contiene [la aplicación Android](front/README.md) en `front/` 
 
 El plan Free del Blueprint sirve para validar la integración. Para una publicación permanente, configura los recursos y el acceso a proveedores antes de distribuir el APK. NovaBank utiliza un catálogo y un saldo de demostración.
 
+La demo publicada ejecuta la API en Render Free y guarda sus datos en Neon Free. El APK conserva la misma URL HTTPS. Para recuperar la instalación, usa una copia cifrada de PostgreSQL y conserva la clave de datos `ENCRYPTION_KEY` del servicio. El [informe de evaluación](docs/evaluacion/README.md) registra la verificación del cambio de base.
+
 ## Evaluación técnica
 
 La [evaluación de rendimiento, monitoreo, perfilamiento y recuperación](docs/evaluacion/README.md) incluye resultados, gráfico SVG, datos brutos y scripts reproducibles.
