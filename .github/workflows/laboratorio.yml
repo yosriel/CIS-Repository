@@ -19,18 +19,41 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Iniciar Docker Compose
         run: |
           python3 laboratorio/preparar.py
+          for intento in 1 2 3 4 5; do
+            if docker compose --env-file .env.laboratorio pull --ignore-buildable; then
+              break
+            fi
+            if [[ "$intento" == 5 ]]; then
+              echo "No se pudieron descargar las imágenes del laboratorio tras 5 intentos." >&2
+              exit 1
+            fi
+            espera=$((intento * 10))
+            echo "Falló la descarga de imágenes; reintento en ${espera}s (${intento}/5)."
+            sleep "$espera"
+          done
           docker compose --env-file .env.laboratorio up --build -d --wait --wait-timeout 150
       - name: Probar registro, correo, pagos y recuperación
         run: |
           python3 laboratorio/verificar.py
           python3 laboratorio/verificar_continuidad.py
+      - name: Validar métricas automáticas de CPU, memoria, disco y red
+        shell: bash
+        run: python3 laboratorio/monitoreo/capturar_metricas.py | tee "$RUNNER_TEMP/metricas-laboratorio.json"
+      - name: Guardar evidencia de monitoreo
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: metricas-laboratorio
+          path: ${{ runner.temp }}/metricas-laboratorio.json
+          if-no-files-found: error
       - name: Mostrar estado si falla el laboratorio
         if: failure()
-        run: docker compose --env-file .env.laboratorio ps -a
+        run: |
+          docker compose --env-file .env.laboratorio ps -a
+          docker compose --env-file .env.laboratorio logs --tail 50 cadvisor prometheus
       - name: Detener contenedores de esta ejecución
         if: always()
         run: docker compose --env-file .env.laboratorio down --volumes

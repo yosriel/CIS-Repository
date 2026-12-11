@@ -53,6 +53,7 @@ services:
       JWT_ACCESS_SECRET: ${LAB_ACCESS_SECRET:?Ejecuta python3 laboratorio/preparar.py}
       JWT_REFRESH_SECRET: ${LAB_REFRESH_SECRET:?Ejecuta python3 laboratorio/preparar.py}
       ENCRYPTION_KEY: ${LAB_ENCRYPTION_KEY:?Ejecuta python3 laboratorio/preparar.py}
+      MONITORING_TOKEN: ${LAB_MONITORING_TOKEN:?Ejecuta python3 laboratorio/preparar.py}
     depends_on:
       postgres:
         condition: service_healthy
@@ -78,6 +79,19 @@ services:
       - ./laboratorio/monitoreo/blackbox.yml:/etc/blackbox_exporter/config.yml:ro
     logging: *registros
 
+  cadvisor:
+    image: ghcr.io/google/cadvisor:v0.61.1
+    cgroup: host
+    read_only: true
+    tmpfs:
+      - /tmp
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:ro
+      - /sys:/sys:ro
+      - /var/lib/docker:/var/lib/docker:ro
+    logging: *registros
+
   prometheus:
     image: prom/prometheus:v3.16.0
     ports:
@@ -86,6 +100,8 @@ services:
       - ./laboratorio/monitoreo/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - ./laboratorio/monitoreo/reglas.yml:/etc/prometheus/reglas.yml:ro
       - prometheus:/prometheus
+    secrets:
+      - lab_monitoring_token
     logging: *registros
 
   alertmanager:
@@ -101,3 +117,7 @@ volumes:
   referencias:
   prometheus:
   alertmanager:
+
+secrets:
+  lab_monitoring_token:
+    file: .lab-secrets/monitoring_token

@@ -1,0 +1,56 @@
+name: Restauración aislada PostgreSQL
+
+on:
+  workflow_dispatch:
+    inputs:
+      backup_run_id:
+        description: ID de ejecución del workflow de respaldo, aún dentro de su retención
+        required: true
+        type: string
+      confirmation:
+        description: Confirmación para restaurar a una base vacía dedicada a recuperación
+        required: true
+        type: choice
+        options:
+          - NO
+          - RESTORE_TO_EMPTY_ISOLATED_DATABASE
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  restore:
+    if: inputs.confirmation == 'RESTORE_TO_EMPTY_ISOLATED_DATABASE'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Descargar el respaldo cifrado seleccionado
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: novabank-postgres-${{ inputs.backup_run_id }}
+          run-id: ${{ inputs.backup_run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          repository: ${{ github.repository }}
+          path: ${{ runner.temp }}/novabank-backup
+      - name: Instalar herramientas PostgreSQL y age
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes age postgresql-client-16
+      - name: Restaurar en una base vacía aislada
+        env:
+          AGE_IDENTITY: ${{ secrets.BACKUP_AGE_IDENTITY }}
+          NEON_DATABASE_URL: ${{ secrets.NEON_DATABASE_URL }}
+          RESTORE_TARGET_DATABASE_URL: ${{ secrets.RESTORE_TARGET_DATABASE_URL }}
+          RESTORE_CONFIRMATION: ${{ inputs.confirmation }}
+        run: |
+          set -euo pipefail
+          umask 077
+          printf '%s\n' "$AGE_IDENTITY" > "$RUNNER_TEMP/age.identity"
+          chmod 600 "$RUNNER_TEMP/age.identity"
+          archivo=$(find "$RUNNER_TEMP/novabank-backup" -maxdepth 1 -type f -name '*.dump.age' -print -quit)
+          test -n "$archivo"
+          RESTORE_DUMP_PATH="$archivo" \
+          RESTORE_AGE_IDENTITY_FILE="$RUNNER_TEMP/age.identity" \
+          bash scripts/restaurar_postgres_aislado.sh
