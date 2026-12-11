@@ -18,7 +18,7 @@ import { solicitarOtpRestablecerContrasena, verificarOtpRestablecerContrasena, v
 import { crearCuentaParaUsuario } from "../cuenta/cuenta.servicio";
 import { sembrarBeneficiariosPorDefecto } from "../destinatarios/destinatarios.servicio";
 import { compareFaces } from "../verificacion/rostro.servicio";
-import { subirReferenciaFacial, urlTemporalReferenciaFacial } from "../../libreria/cloudinary";
+import { descargarReferenciaFacial, subirReferenciaFacial } from "../../libreria/cloudinary";
 import { registrarAuditoria } from "../auditoria/auditoria.servicio";
 import type { MetaSolicitud } from "../../libreria/metaSolicitud";
 import { env } from "../../configuracion/entorno";
@@ -237,19 +237,14 @@ export async function iniciarSesionConRostro(entrada: EntradaLoginFacial, metaSo
 
   // Se compara contra las dos fotos de referencia (foto del DNI + selfie de
   // verificación) y se usa la que dé la señal más fuerte — cada foto de
-  // referencia tiene iluminación/ángulo distintos, así que esto es más
-  // tolerante que exigir coincidencia contra una sola foto específica. Se
-  // ejecutan en secuencia: el plan gratuito de Face++ rechaza solicitudes
-  // concurrentes de la misma clave de API (CONCURRENCY_LIMIT_EXCEEDED)
-  // cuando ambas llamadas se disparan en paralelo.
-  const imagenReferencia = async (referencia: string) => env.isLab
-    ? { base64: await leerReferenciaLocal(referencia) }
-    : { url: urlTemporalReferenciaFacial(referencia) };
-  const contraDni = await compareFaces({ base64: entrada.selfie }, await imagenReferencia(usuario.faceReference.dniPhotoUrl));
-  const contraSelfie = await compareFaces({ base64: entrada.selfie }, await imagenReferencia(usuario.faceReference.selfiePhotoUrl));
-  const mejorResultado = contraDni.confidence >= contraSelfie.confidence ? contraDni : contraSelfie;
-
-  if (!mejorResultado.matched) {
+  // referencia tiene iluminación y ángulos distintos. Si la selfie de
+  // registro coincide, se evita descargar y procesar el documento de nuevo.
+  const leerReferencia = env.isLab ? leerReferenciaLocal : descargarReferenciaFacial;
+  const selfie = { base64: entrada.selfie };
+  const contraSelfie = await compareFaces(selfie, { base64: await leerReferencia(usuario.faceReference.selfiePhotoUrl) });
+  if (!contraSelfie.matched && !(await compareFaces(
+    selfie, { base64: await leerReferencia(usuario.faceReference.dniPhotoUrl) },
+  )).matched) {
     await registrarIntentoFallido(usuario, metaSolicitud, errorInvalido);
   }
 

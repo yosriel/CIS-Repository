@@ -1,63 +1,72 @@
-const mockEnv = {
-  FACEPP_API_KEY: undefined as string | undefined,
-  FACEPP_API_SECRET: undefined as string | undefined,
-  FACEPP_API_BASE: "https://facepp.test",
-};
+const mockEnv = { isLab: false, OPENCV_LOCAL: "0", LAB_FACE_URL: "http://rostro:8080" };
+const mockNormalizar = jest.fn((imagen: string) => Promise.resolve(imagen));
 
 jest.mock("../../configuracion/entorno", () => ({ env: mockEnv }));
+jest.mock("../../libreria/imagenFacial", () => ({ normalizarImagenFacial: mockNormalizar }));
 
 import { compareFaces } from "./rostro.servicio";
 
-describe("servicio de comparación facial", () => {
+const primera = { base64: "primer-retrato" };
+const segunda = { base64: "segundo-retrato" };
+
+describe("comparación facial con OpenCV", () => {
+  const fetchMock = jest.fn();
   const fetchOriginal = global.fetch;
-  afterEach(() => {
-    global.fetch = fetchOriginal;
-    mockEnv.FACEPP_API_KEY = undefined;
-    mockEnv.FACEPP_API_SECRET = undefined;
-    jest.restoreAllMocks();
+
+  beforeEach(() => {
+    mockEnv.isLab = false;
+    mockEnv.OPENCV_LOCAL = "1";
+    fetchMock.mockReset();
+    global.fetch = fetchMock;
   });
 
-  it("rechaza cuando Face++ no está configurado", async () => {
-    await expect(compareFaces({ url: "https://example.com/a.jpg" }, { url: "https://example.com/b.jpg" }))
-      .rejects.toMatchObject({ status: 503 });
+  afterEach(() => { global.fetch = fetchOriginal; });
+
+  it("rechaza cuando el servicio está deshabilitado", async () => {
+    mockEnv.OPENCV_LOCAL = "0";
+    await expect(compareFaces(primera, segunda)).rejects.toMatchObject({ status: 503 });
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it("devuelve la coincidencia usando el umbral del proveedor", async () => {
-    mockEnv.FACEPP_API_KEY = "key";
-    mockEnv.FACEPP_API_SECRET = "secret";
-    global.fetch = jest.fn().mockResolvedValue({
-      ok: true,
-      status: 200,
-      json: async () => ({ confidence: 82, thresholds: { "1e-4": 75 } }),
-    }) as typeof fetch;
-
-    await expect(compareFaces(
-      { url: "https://example.com/a.jpg" },
-      { url: "https://example.com/b.jpg" }
-    )).resolves.toEqual({ matched: true, confidence: 82, threshold: 75 });
+  it("compara en loopback y conserva el contrato de respuesta", async () => {
+    const dato = { matched: true, confidence: 0.83, threshold: 0.363 };
+    fetchMock.mockResolvedValue(Response.json(dato));
+    await expect(compareFaces(primera, segunda)).resolves.toEqual(dato);
+    expect(fetchMock).toHaveBeenCalledWith(new URL("http://127.0.0.1:8080/compare"), expect.objectContaining({
+      method: "POST",
+      body: JSON.stringify({ first: primera.base64, second: segunda.base64 }),
+    }));
   });
 
-  it("rechaza respuestas sin confianza", async () => {
-    mockEnv.FACEPP_API_KEY = "key";
-    mockEnv.FACEPP_API_SECRET = "secret";
-    global.fetch = jest.fn().mockResolvedValue({
-      ok: true,
-      status: 200,
-      json: async () => ({}),
-    }) as typeof fetch;
-
-    await expect(compareFaces({ url: "a" }, { url: "b" })).rejects.toMatchObject({ status: 422 });
+  it("consulta el contenedor interno en el laboratorio", async () => {
+    mockEnv.isLab = true;
+    mockEnv.OPENCV_LOCAL = "0";
+    fetchMock.mockResolvedValue(Response.json({ matched: false, confidence: 0.2, threshold: 0.363 }));
+    await expect(compareFaces(primera, segunda)).resolves.toMatchObject({ matched: false });
+    expect(fetchMock).toHaveBeenCalledWith(new URL("http://rostro:8080/compare"), expect.anything());
   });
 
-  it("mapea errores del proveedor a 502", async () => {
-    mockEnv.FACEPP_API_KEY = "key";
-    mockEnv.FACEPP_API_SECRET = "secret";
-    global.fetch = jest.fn().mockResolvedValue({
-      ok: false,
-      status: 500,
-      json: async () => ({ error_message: "BAD_REQUEST" }),
-    }) as typeof fetch;
+  it("distingue imágenes sin rostro de fallos del comparador", async () => {
+    fetchMock.mockResolvedValueOnce(Response.json({}, { status: 422 }));
+    fetchMock.mockRejectedValueOnce(new Error("Conexión cerrada"));
+    fetchMock.mockResolvedValueOnce(Response.json({ matched: "sí" }));
+    await expect(compareFaces(primera, segunda)).rejects.toMatchObject({ status: 422 });
+    await expect(compareFaces(primera, segunda)).rejects.toMatchObject({ status: 503 });
+    await expect(compareFaces(primera, segunda)).rejects.toMatchObject({ status: 502 });
+  });
 
-    await expect(compareFaces({ url: "a" }, { url: "b" })).rejects.toMatchObject({ status: 502 });
+  it("rechaza el exceso de carga y libera el cupo al terminar", async () => {
+    let completar!: (respuesta: Response) => void;
+    const respuestaPendiente = new Promise<Response>((resolve) => { completar = resolve; });
+    fetchMock.mockReturnValueOnce(respuestaPendiente);
+    const resultado = { matched: false, confidence: 0.1, threshold: 0.363 };
+    fetchMock.mockImplementation(() => Promise.resolve(Response.json(resultado)));
+    const inicial = compareFaces(primera, segunda);
+    const segundo = compareFaces(primera, segunda);
+
+    await expect(compareFaces(primera, segunda)).rejects.toMatchObject({ status: 429 });
+    completar(Response.json(resultado));
+    await Promise.all([inicial, segundo]);
+    await expect(compareFaces(primera, segunda)).resolves.toEqual(resultado);
   });
 });

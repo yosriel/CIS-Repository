@@ -6,7 +6,7 @@ services:
     branch: main
     rootDir: back
     autoDeployTrigger: checksPass
-    buildCommand: npm ci --include=dev && npm run build
+    buildCommand: npm ci --include=dev && npm run build && npm run rostro:instalar
     startCommand: npm run prisma:migrate && npm start
     healthCheckPath: /health/db
     envVars:
@@ -15,6 +15,10 @@ services:
       - key: NODE_VERSION
         value: "24.24.0"
       - key: TRUST_PROXY_HOPS
+        value: "2"
+      - key: OPENCV_LOCAL
+        value: "1"
+      - key: MALLOC_ARENA_MAX
         value: "2"
       - key: DATABASE_URL
         sync: false

@@ -8,8 +8,8 @@ import { solicitarOtpRegistro, verificarOtpRegistroPrevio } from "./otp.servicio
 import { compareFaces } from "./rostro.servicio";
 
 // Los dos endpoints se ejecutan antes de que exista una cuenta, así que
-// ninguno puede exigir auth — pero uno envía un correo real y el otro
-// llama a una API de terceros con medición, así que ambos tienen su propio
+// ninguno usa una sesión de usuario — pero uno envía un correo real y el
+// otro procesa imágenes, así que ambos tienen su propio
 // techo estricto sin importar el límite general.
 const limitadorSolicitudOtp = rateLimit({
   windowMs: 60 * 60 * 1000,
@@ -83,17 +83,13 @@ verificationRouter.post(
       });
       respuesta.json(resultado);
     } catch (error) {
-      // Se registra también el intento fallido (con el detalle real del
-      // proveedor) para poder diagnosticar sin acceso a los logs del
-      // servidor — pero ese detalle nunca se expone en la respuesta al cliente.
-      const detalleProveedor = error instanceof ErrorHttp ? (error.details?.faceppError as string | undefined) : undefined;
       await prisma.faceVerificationEvent
         .create({
           data: {
             dni,
             matched: false,
             confidence: -1,
-            errorMessage: detalleProveedor ?? (error instanceof Error ? error.message : "error desconocido"),
+            errorMessage: error instanceof ErrorHttp ? error.message : "Error interno del comparador",
             ip: peticion.ip,
             userAgent: peticion.headers["user-agent"],
           },

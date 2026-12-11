@@ -2,7 +2,8 @@ import sharp from "sharp";
 
 const publicId = "novabank/face-references/usuario-1";
 const upload = jest.fn().mockResolvedValue({ public_id: publicId });
-const privateDownloadUrl = jest.fn().mockReturnValue("https://cdn.example.test/temporal");
+const enlaceTemporal = "https://api.cloudinary.com/v1_1/test-cloud/image/download";
+const privateDownloadUrl = jest.fn().mockReturnValue(enlaceTemporal);
 
 jest.mock("cloudinary", () => ({
   v2: {
@@ -20,7 +21,7 @@ jest.mock("../configuracion/entorno", () => ({
   },
 }));
 
-import { subirReferenciaFacial, urlTemporalReferenciaFacial } from "./cloudinary";
+import { descargarReferenciaFacial, subirReferenciaFacial, urlTemporalReferenciaFacial } from "./cloudinary";
 
 describe("almacenamiento de referencias faciales", () => {
   it("normaliza la imagen y guarda una referencia a un recurso autenticado", async () => {
@@ -48,7 +49,7 @@ describe("almacenamiento de referencias faciales", () => {
   });
 
   it("crea un acceso firmado de corta duración para la comparación en el servidor", () => {
-    expect(urlTemporalReferenciaFacial(`cloudinary-auth:${publicId}`)).toBe("https://cdn.example.test/temporal");
+    expect(urlTemporalReferenciaFacial(`cloudinary-auth:${publicId}`)).toBe(enlaceTemporal);
     expect(privateDownloadUrl).toHaveBeenCalledWith(publicId, "jpg", expect.objectContaining({
       type: "authenticated",
       expires_at: expect.any(Number),
@@ -56,6 +57,27 @@ describe("almacenamiento de referencias faciales", () => {
   });
 
   it("mantiene disponibles las referencias anteriores mientras se migran", () => {
-    expect(urlTemporalReferenciaFacial("https://cdn.example.test/anterior")).toBe("https://cdn.example.test/anterior");
+    expect(urlTemporalReferenciaFacial("https://res.cloudinary.com/test-cloud/anterior")).toBe("https://res.cloudinary.com/test-cloud/anterior");
+  });
+
+  it("descarga la referencia autenticada sin seguir redirecciones", async () => {
+    const fetchMock = jest.spyOn(global, "fetch")
+      .mockResolvedValue(new Response(Uint8Array.of(1, 2, 3)));
+    try {
+      await expect(descargarReferenciaFacial(`cloudinary-auth:${publicId}`)).resolves.toBe("AQID");
+      expect(fetchMock).toHaveBeenCalledWith(new URL(enlaceTemporal), expect.objectContaining({ redirect: "error" }));
+    } finally {
+      fetchMock.mockRestore();
+    }
+  });
+
+  it("rechaza referencias fuera de Cloudinary antes de abrir una conexión", async () => {
+    const fetchMock = jest.spyOn(global, "fetch");
+    try {
+      await expect(descargarReferenciaFacial("https://cdn.example.test/anterior")).rejects.toMatchObject({ status: 503 });
+      expect(fetchMock).not.toHaveBeenCalled();
+    } finally {
+      fetchMock.mockRestore();
+    }
   });
 });

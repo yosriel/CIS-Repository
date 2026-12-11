@@ -1,3 +1,5 @@
 .env.laboratorio
 laboratorio/artefactos/
+back/rostro/.deps/
+back/rostro/*.onnx
 __pycache__/
