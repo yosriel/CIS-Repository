@@ -31,7 +31,7 @@ describe('<PantallaBienvenida />', () => {
     expect(screen.getByText('Bloqueo de tarjeta instantáneo')).toBeTruthy();
     expect(screen.getByText('Crear cuenta')).toBeTruthy();
     expect(screen.getByText('Ya tengo cuenta')).toBeTruthy();
-    expect(screen.getByText('Supervisado por la SBS · NOVABANK S.A.C.')).toBeTruthy();
+    expect(screen.getByText('NovaBank · Banca digital')).toBeTruthy();
   });
 
   test('al pulsar Crear cuenta navega a captura de DNI', async () => {

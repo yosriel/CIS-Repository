@@ -1,0 +1,15 @@
+{
+  "source": "Respaldo cifrado de PostgreSQL 16 de Render, restaurado de forma aislada en PostgreSQL 18",
+  "backup_utc": "2026-12-10T23:57:32Z",
+  "backup_bytes": 13537,
+  "backup_sha256": "e052406c7e36b06c904b0bd0a2509f7790489475823c44488959aa9990a2fe09",
+  "private_access_closed": true,
+  "migrations": 22,
+  "accounts": 2,
+  "billers": 5,
+  "readiness_http": 200,
+  "login_http": 200,
+  "account_http": 200,
+  "local_readiness_seconds": 1.967,
+  "production_switch": false
+}

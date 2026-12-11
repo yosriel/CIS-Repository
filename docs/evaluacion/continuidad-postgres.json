@@ -1,0 +1,29 @@
+{
+  "utc": "2026-12-10T23:54:18.037668+00:00",
+  "postgres": "pg_ctl (PostgreSQL) 18.7",
+  "scope": "local, tres bases lógicas aisladas, migraciones reales y marcadores ficticios",
+  "migrations": 22,
+  "failover": {
+    "detection_seconds": 0.106,
+    "liveness_during_fault": 200,
+    "readiness_during_fault": 503,
+    "api_ready_seconds": 0.583,
+    "pre_fault_markers_lost": 0,
+    "new_write_verified": true,
+    "method": "replicación física, promoción manual y reconexión de la API"
+  },
+  "restore": {
+    "dump_seconds": 0.047,
+    "backup_bytes": 44005,
+    "api_ready_seconds": 0.442,
+    "snapshot_age_at_fault_seconds": 0.602,
+    "pre_fault_markers_lost": 1,
+    "expected_markers": [
+      1
+    ],
+    "restored_markers": [
+      1
+    ],
+    "method": "pg_dump -Fc y pg_restore en base separada"
+  }
+}

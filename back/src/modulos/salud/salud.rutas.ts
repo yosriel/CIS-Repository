@@ -11,7 +11,13 @@ healthRouter.get("/health", (_peticion, respuesta) => {
 healthRouter.get(
   "/health/db",
   asyncHandler(async (_peticion, respuesta) => {
-    await prisma.$queryRaw`SELECT 1`;
+    respuesta.set("Cache-Control", "no-store");
+    try {
+      await prisma.$queryRaw`SELECT 1`;
+    } catch {
+      respuesta.status(503).json({ status: "unavailable", db: "unavailable" });
+      return;
+    }
     respuesta.json({ status: "ok", db: "connected" });
   })
 );
