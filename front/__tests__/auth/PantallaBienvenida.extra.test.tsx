@@ -44,9 +44,9 @@ describe('<PantallaBienvenida /> contenido', () => {
     expect(screen.getByText('ES')).toBeTruthy();
   });
 
-  test('footer SBS', async () => {
+  test('muestra la marca en el pie de bienvenida', async () => {
     await renderBienvenida();
-    expect(screen.getByText(/Supervisado por la SBS/)).toBeTruthy();
+    expect(screen.getByText('NovaBank · Banca digital')).toBeTruthy();
   });
 
   test('subcopy QR', async () => {
