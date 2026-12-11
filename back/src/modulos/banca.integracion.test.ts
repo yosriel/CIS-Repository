@@ -29,6 +29,7 @@ integracion("flujos bancarios por HTTP y PostgreSQL", () => {
       data: {
         email,
         fullName: "Cuenta de prueba",
+        dni: "12345678",
         passwordHash: await bcrypt.hash(clave, 4),
         account: {
           create: {
@@ -172,8 +173,7 @@ integracion("flujos bancarios por HTTP y PostgreSQL", () => {
     expect(gastos.body).toMatchObject({ total: 70, count: 2, items: [{ category: "servicios", amount: 60, count: 1 }, { category: "qr", amount: 10, count: 1 }] });
 
     const fechaLima = new Date(Date.now() - 5 * 3_600_000);
-    const body = { month: fechaLima.getUTCMonth() + 1, year: fechaLima.getUTCFullYear(), password: "Clave-pdf-prueba-908!" };
-    await request(app).post("/api/statements/send").set("Authorization", a.auth).send({ ...body, password: "1234" }).expect(400);
+    const body = { month: fechaLima.getUTCMonth() + 1, year: fechaLima.getUTCFullYear() };
     await request(app).post("/api/statements/send").set("Authorization", a.auth).send(body).expect(204);
     const envio = correoSimulado.mock.lastCall!;
     expect(envio[0]).toBe(emailA);
