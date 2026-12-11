@@ -177,6 +177,8 @@ export type AccountSummary = {
   minPayment: number;
   cutDate: string;
   cardBlocked: boolean;
+  demoCardDebtAvailable?: boolean;
+  demoCardDebt?: boolean;
   memberSince: string;
 };
 
@@ -187,6 +189,14 @@ export const accountApi = {
 
   async setCardBlocked(blocked: boolean): Promise<{ cardBlocked: boolean }> {
     return authedRequest('/api/account/card-block', { method: 'POST', body: JSON.stringify({ blocked }) });
+  },
+
+  async reportarTarjeta(reason: 'theft' | 'loss'): Promise<{ cardBlocked: boolean }> {
+    return authedRequest('/api/account/card-report', { method: 'POST', body: JSON.stringify({ reason }) });
+  },
+
+  async cargarDeudaDemo(): Promise<AccountSummary> {
+    return authedRequest('/api/account/demo-card-debt', { method: 'POST' });
   },
 
   async pagarTarjeta(amount: number): Promise<AccountSummary> {
@@ -412,6 +422,7 @@ export type Biller = {
   iconFg: string;
   fieldLabel: string;
   fieldPlaceholder: string;
+  demoSupplyNumber?: string | null;
 };
 
 export const billsApi = {
@@ -445,17 +456,18 @@ export const billsApi = {
 export type ApiWithdrawal = { id: string; code: string; amount: number; expiresAt: string };
 
 export const withdrawalsApi = {
-  async create(amount: number): Promise<ApiWithdrawal> {
-    return authedRequest('/api/withdrawals', { method: 'POST', body: JSON.stringify({ amount }) });
+  async requestOtp(amount: number): Promise<void> {
+    await authedRequest('/api/withdrawals/otp/request', { method: 'POST', body: JSON.stringify({ amount }) });
+  },
+
+  async create(amount: number, otpCode: string): Promise<ApiWithdrawal> {
+    return authedRequest('/api/withdrawals', { method: 'POST', body: JSON.stringify({ amount, otpCode }) });
   },
 
   async cancel(id: string) {
     await authedRequest(`/api/withdrawals/${id}/cancel`, { method: 'POST' });
   },
 
-  async renew(id: string): Promise<ApiWithdrawal> {
-    return authedRequest(`/api/withdrawals/${id}/renew`, { method: 'POST' });
-  },
 };
 
 export type QrPaymentReceipt = { transactionId: string; merchant: string; amount: number; createdAt: string };

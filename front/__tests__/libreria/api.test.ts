@@ -186,9 +186,9 @@ describe('libreria/api', () => {
       .mockResolvedValueOnce(jsonResponse(200, {}))
       .mockResolvedValueOnce(jsonResponse(200, { id: 'b1', suspended: true }))
       .mockResolvedValueOnce(jsonResponse(200, { id: 'b1', suspended: false }))
+      .mockResolvedValueOnce(jsonResponse(204, {}))
       .mockResolvedValueOnce(jsonResponse(200, { id: 'w1', code: '123', amount: 50, expiresAt: 'x' }))
       .mockResolvedValueOnce(jsonResponse(200, {}))
-      .mockResolvedValueOnce(jsonResponse(200, { id: 'w1', code: '999', amount: 50, expiresAt: 'y' }))
       .mockResolvedValueOnce(jsonResponse(200, { transactionId: 'q1', merchant: 'Cafe', amount: 5, createdAt: 'n' }))
       .mockResolvedValueOnce(jsonResponse(200, {}));
     await statementsApi.send(1, 2026, 'Clave-PDF-2026');
@@ -198,9 +198,9 @@ describe('libreria/api', () => {
     await billsApi.pay('b1');
     await billsApi.suspend('b1');
     await billsApi.resume('b1');
-    await withdrawalsApi.create(50);
+    await withdrawalsApi.requestOtp(50);
+    await withdrawalsApi.create(50, '123456');
     await withdrawalsApi.cancel('w1');
-    await withdrawalsApi.renew('w1');
     await qrApi.pay('Cafe', 5);
     await auditApi.sendEvents([{ action: 'tap' }]);
   });

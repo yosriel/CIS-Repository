@@ -36,6 +36,12 @@ El APK de depuración se genera en `android/app/build/outputs/apk/debug/app-debu
 
 Para el APK distribuible, configura `EXPO_PUBLIC_API_URL` en el entorno `production` de EAS con la URL HTTPS del backend actualizado. Usa `npx eas-cli build --platform android --profile production` con la clave de firma del proyecto. El perfil valida la URL antes de compilar. Comprueba en un dispositivo físico que el servicio responda desde otra red y que el APK pueda iniciar sesión, recibir OTP de correo y completar los flujos con los proveedores configurados.
 
-Para probar los flujos desde la aplicación, usa una cuenta de desarrollo. En Transferir puedes registrar, editar y eliminar contactos. En Servicios puedes buscar un proveedor, consultar el suministro de prueba `10000001`, pagar y cambiar la suspensión. Desde Inicio, abre Ver historial para filtrar el historial y abrir el desglose de gastos. En Perfil encuentras los límites, el geocontrol, el estado de cuenta con contraseña elegida y los cambios de datos con confirmación por correo.
+Para los flujos de demostración, usa una cuenta de desarrollo. En **Transferir**, completa el formulario y concede acceso a la ubicación en primer plano antes del OTP. La posición se usa en el teléfono. El servidor aplica el geocontrol por país de la IP.
+
+En **Servicios**, abre un proveedor y pulsa **Usar código de prueba 10000002**. Paga el recibo para ver el débito en el saldo. En **Retiro sin tarjeta**, elige el monto y confirma el OTP del correo antes de reservar saldo. En **Pago de tarjeta**, carga S/ 90 de deuda ficticia si la opción está disponible y paga para ver el importe y el saldo restante. La carga está disponible una vez por cuenta.
+
+En **Tarjeta**, el reporte de robo o pérdida bloquea la tarjeta y deja registro. El bloqueo deshabilita CVV, límites, geocontrol y reporte. En **Perfil** puedes enviar el estado de cuenta y cambiar los datos con confirmación por correo.
 
 Durante el alta, el APK lee el documento en el equipo y permite corregir los nombres. Si el servidor tiene Decolecta activo, compara esos datos después de comprobar el OTP de registro.
+
+En la pantalla del reverso el DNI azul conserva la lectura automática del código. Con DNI electrónico, muestra las líneas de letras y números de la parte inferior y pulsa **Leer reverso**. La cámara toma una captura para leer la zona MRZ en el equipo. La app coteja el número con el del frente y libera el archivo temporal al terminar la lectura. [Versiones del DNIe en Reniec](https://identidad.reniec.gob.pe/es/tramites-y-servicios1) · [Especificación TD1 de la OACI](https://www.icao.int/publications/Documents/9303_p5_cons_en.pdf#page=27).

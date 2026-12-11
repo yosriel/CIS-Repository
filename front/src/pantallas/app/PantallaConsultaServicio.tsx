@@ -21,6 +21,7 @@ export default function PantallaConsultaServicio() {
   const nav = useNavigation<NativeStackNavigationProp<ListaParametrosRaiz>>();
   const { params } = useRoute<Ruta>();
   const { biller } = params;
+  const codigoDemo = biller.demoSupplyNumber;
   const { tema } = usarTema();
   const { t } = usarIdioma();
   const { disponible, afiliarServicio, pagarRecibo } = usarEstadoApp();
@@ -32,11 +33,11 @@ export default function PantallaConsultaServicio() {
   const [pagando, setPagando] = useState(false);
   const [pagado, setPagado] = useState(false);
 
-  const consultar = async () => {
-    if (cargando || !numeroSuministro.trim()) return;
+  const consultar = async (suministro = numeroSuministro) => {
+    if (cargando || !suministro.trim()) return;
     setCargando(true);
     setError(null);
-    const resultado = await afiliarServicio(biller.key, numeroSuministro.trim());
+    const resultado = await afiliarServicio(biller.key, suministro.trim());
     setCargando(false);
     if (!resultado.ok) {
       setError(resultado.message);
@@ -69,6 +70,7 @@ export default function PantallaConsultaServicio() {
           <Text style={{ marginTop: 9, textAlign: 'center', fontFamily: fuentes.body, fontSize: 13.5, lineHeight: 19, color: tema.medio }}>
             {t('services.receiptPaidBody', { name: recibo.name, amount: dinero(recibo.amount) })}
           </Text>
+          <Text style={{ marginTop: 8, color: tema.medio }}>{t('serviceLookup.balance', { amount: dinero(disponible) })}</Text>
           <BotonFantasma label={t('serviceLookup.backToServices')} onPress={() => nav.navigate('Services')} style={{ marginTop: 24, width: 240 }} />
         </View>
       </Pantalla>
@@ -101,9 +103,20 @@ export default function PantallaConsultaServicio() {
           <BotonPrimario
             label={cargando ? t('serviceLookup.checking') : t('serviceLookup.check')}
             disabled={!numeroSuministro.trim() || cargando}
-            onPress={consultar}
+            onPress={() => consultar()}
             style={{ marginTop: 16 }}
           />
+          {codigoDemo && (
+            <BotonFantasma
+              label={t('serviceLookup.useDemoCode', { code: codigoDemo })}
+              disabled={cargando}
+              onPress={() => {
+                setNumeroSuministro(codigoDemo);
+                consultar(codigoDemo);
+              }}
+              style={{ marginTop: 8 }}
+            />
+          )}
         </View>
       ) : recibo.paid ? (
         <View style={{ marginTop: 22, borderRadius: 22, backgroundColor: tema.superficie, borderWidth: 1, borderColor: tema.linea, padding: 22, alignItems: 'center' }}>

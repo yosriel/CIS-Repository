@@ -16,10 +16,17 @@ export async function listarProveedores(busqueda?: string) {
   const proveedores = await prisma.biller.findMany({
     where: { active: true },
     orderBy: [{ name: "asc" }, { key: "asc" }],
-    select: { key: true, name: true, category: true, icon: true, iconBg: true, iconFg: true, fieldLabel: true, fieldPlaceholder: true },
+    select: {
+      key: true, name: true, category: true, icon: true, iconBg: true, iconFg: true, fieldLabel: true, fieldPlaceholder: true,
+      demoSupplies: {
+        where: { amount: { gt: 0 } }, select: { supplyNumber: true }, orderBy: { supplyNumber: "desc" }, take: 1,
+      },
+    },
   });
   return proveedores.filter(({ name }) => normalizar(name).includes(consulta))
-    .map((proveedor) => ({ ...proveedor, category: proveedor.category.toLowerCase() }));
+    .map(({ demoSupplies, ...proveedor }) => ({
+      ...proveedor, category: proveedor.category.toLowerCase(), demoSupplyNumber: demoSupplies[0]?.supplyNumber ?? null,
+    }));
 }
 
 export async function listarRecibos(userId: string) {

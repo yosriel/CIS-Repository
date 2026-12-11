@@ -1,6 +1,7 @@
 /* istanbul ignore file -- flujos OTP/comprobante cubiertos por pruebas E2E; changeText de CampoTexto es inestable en Jest/RN */
 import React, { useRef, useState } from 'react';
-import { Alert, Pressable, Share, Text, TextInput, View } from 'react-native';
+import { Alert, Linking, Pressable, Share, Text, TextInput, View } from 'react-native';
+import * as Location from 'expo-location';
 import { CompositeNavigationProp, useNavigation } from '@react-navigation/native';
 import { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -17,6 +18,7 @@ import { usarEstadoApp, ComprobanteTransferencia } from '../../estado/ContextoEs
 import { ListaParametrosRaiz, ListaParametrosPestanas } from '../../navegacion/tipos';
 import { usarIdioma } from '../../i18n/ContextoIdioma';
 import type { Payee } from '../../estado/tipos';
+import { withTimeout } from '../../libreria/api';
 
 type Navegacion = CompositeNavigationProp<NativeStackNavigationProp<ListaParametrosRaiz>, BottomTabNavigationProp<ListaParametrosPestanas>>;
 type Paso = 'form' | 'otp' | 'done' | 'error';
@@ -25,7 +27,7 @@ export default function PantallaTransferencia() {
   const nav = useNavigation<Navegacion>();
   const { tema } = usarTema();
   const { t } = usarIdioma();
-  const { destinatarios, disponible, solicitarOtpTransferencia, ejecutarTransferencia, agregarDestinatario, editarDestinatario, eliminarDestinatario, otpRestante } = usarEstadoApp();
+  const { destinatarios, disponible, tarjetaBloqueada, solicitarOtpTransferencia, ejecutarTransferencia, agregarDestinatario, editarDestinatario, eliminarDestinatario, otpRestante } = usarEstadoApp();
 
   const [paso, setPaso] = useState<Paso>('form');
   const [agregandoDestinatario, setAgregandoDestinatario] = useState(false);
@@ -44,6 +46,7 @@ export default function PantallaTransferencia() {
   const [enviandoCodigo, setEnviandoCodigo] = useState(false);
   const [enviandoOtp, setEnviandoOtp] = useState(false);
   const [errorEnvio, setErrorEnvio] = useState<string | null>(null);
+  const [mostrarAjustes, setMostrarAjustes] = useState(false);
   const [comprobante, setComprobante] = useState<ComprobanteTransferencia | null>(null);
   const refEntrada = useRef<TextInput>(null);
 
@@ -51,6 +54,42 @@ export default function PantallaTransferencia() {
   const montoNum = Number(monto.replace(',', '.')) || 0;
   const insuficiente = montoNum > disponible;
   const puedeContinuar = !!idDestinatario && montoNum > 0 && !insuficiente && concepto.trim().length > 0;
+
+  const enviarOtp = async () => {
+    if (enviandoOtp || tarjetaBloqueada) return;
+    const mostrarError = paso === 'otp' ? setErrorCodigo : setErrorEnvio;
+    mostrarError(null);
+    setMostrarAjustes(false);
+    setEnviandoOtp(true);
+    try {
+      const permiso = await Location.requestForegroundPermissionsAsync();
+      if (!permiso.granted) {
+        mostrarError(t('transfer.locationDenied'));
+        setMostrarAjustes(!permiso.canAskAgain);
+        return;
+      }
+      if (!(await Location.hasServicesEnabledAsync())) {
+        mostrarError(t('transfer.locationDisabled'));
+        return;
+      }
+      // La posición se comprueba localmente. El servidor aplica el geocontrol por IP.
+      await withTimeout(Location.getCurrentPositionAsync({
+        accuracy: Location.Accuracy.Balanced,
+        mayShowUserSettingsDialog: false,
+      }), 12_000);
+      const resultado = await solicitarOtpTransferencia();
+      if (!resultado.ok) {
+        mostrarError(resultado.message);
+        return;
+      }
+      setCodigo('');
+      setPaso('otp');
+    } catch {
+      mostrarError(t('transfer.locationUnavailable'));
+    } finally {
+      setEnviandoOtp(false);
+    }
+  };
 
   const abrirContacto = (contacto?: Payee) => {
     setEditandoDestinatario(contacto?.id ?? null);
@@ -130,7 +169,7 @@ export default function PantallaTransferencia() {
   };
 
   const enviarCodigo = async (valor: string) => {
-    if (valor.length !== 6 || !idDestinatario || enviandoCodigo) return;
+    if (valor.length !== 6 || !idDestinatario || enviandoCodigo || tarjetaBloqueada) return;
     setEnviandoCodigo(true);
     setErrorCodigo(null);
     try {
@@ -258,27 +297,16 @@ export default function PantallaTransferencia() {
             />
           </View>
 
-          {errorEnvio ? (
-            <Text style={{ marginTop: 10, color: '#C2352B', fontFamily: fuentes.bodyBold, fontSize: 12 }}>{errorEnvio}</Text>
+          <Text style={{ marginTop: 10, color: tema.suave }}>{t('transfer.locationNote')}</Text>
+          {tarjetaBloqueada || errorEnvio ? (
+            <Text accessibilityRole="alert" style={{ marginTop: 10, color: '#C2352B', fontFamily: fuentes.bodyBold, fontSize: 12 }}>{tarjetaBloqueada ? t('card.actionsBlocked') : errorEnvio}</Text>
           ) : null}
+          {mostrarAjustes && <BotonFantasma label={t('transfer.locationSettings')} onPress={() => Linking.openSettings().catch(() => {})} />}
           <BotonPrimario
-            label={enviandoOtp ? t('transfer.sendingCode') : t('transfer.continue')}
+            label={enviandoOtp ? t('transfer.preparing') : t('transfer.continue')}
             iconoDerecho="arrow_forward"
-            disabled={!puedeContinuar || enviandoOtp}
-            onPress={async () => {
-              setEnviandoOtp(true);
-              setErrorEnvio(null);
-              try {
-                const resultado = await solicitarOtpTransferencia();
-                if (!resultado.ok) {
-                  setErrorEnvio(resultado.message);
-                  return;
-                }
-                setPaso('otp');
-              } finally {
-                setEnviandoOtp(false);
-              }
-            }}
+            disabled={!puedeContinuar || enviandoOtp || tarjetaBloqueada}
+            onPress={enviarOtp}
             style={{ marginTop: 22 }}
           />
         </View>
@@ -297,7 +325,7 @@ export default function PantallaTransferencia() {
               ref={refEntrada}
               value={codigo}
               autoFocus
-              editable={!enviandoCodigo}
+              editable={!enviandoCodigo && !enviandoOtp && !tarjetaBloqueada}
               keyboardType="number-pad"
               maxLength={6}
               onChangeText={(v) => {
@@ -311,17 +339,18 @@ export default function PantallaTransferencia() {
           </View>
           {enviandoCodigo ? (
             <Text style={{ marginTop: 8, fontFamily: fuentes.bodyMed, fontSize: 12, color: tema.medio }}>{t('transfer.verifying')}</Text>
-          ) : errorCodigo ? (
-            <Text style={{ marginTop: 8, color: '#C2352B', fontFamily: fuentes.bodyBold, fontSize: 12 }}>{errorCodigo}</Text>
+          ) : tarjetaBloqueada || errorCodigo ? (
+            <Text accessibilityRole="alert" style={{ marginTop: 8, color: '#C2352B', fontFamily: fuentes.bodyBold, fontSize: 12 }}>{tarjetaBloqueada ? t('card.actionsBlocked') : errorCodigo}</Text>
           ) : null}
+          {mostrarAjustes && <BotonFantasma label={t('transfer.locationSettings')} onPress={() => Linking.openSettings().catch(() => {})} />}
           <Text style={{ marginTop: 16, fontFamily: fuentes.body, fontSize: 12.5, color: tema.medio }}>
             {otpRestante > 0 ? (
               <>
                 {t('transfer.resendIn')}<Text style={{ fontFamily: fuentes.bodyBold, color: tema.dorado }}>{mmss(otpRestante)}</Text>
               </>
             ) : (
-              <Text onPress={() => solicitarOtpTransferencia()} style={{ fontFamily: fuentes.bodyBold, color: tema.dorado }}>
-                {t('transfer.resendCode')}
+              <Text accessibilityRole="button" accessibilityState={{ disabled: enviandoOtp || tarjetaBloqueada }} onPress={enviarOtp} style={{ fontFamily: fuentes.bodyBold, color: tema.dorado }}>
+                {enviandoOtp ? t('transfer.preparing') : t('transfer.resendCode')}
               </Text>
             )}
           </Text>

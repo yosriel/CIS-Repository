@@ -30,6 +30,11 @@ async function main() {
         create: { billerKey: proveedor.key, supplyNumber: "10000001", amount, dueDate },
         update: {},
       });
+      await tx.demoSupply.upsert({
+        where: { billerKey_supplyNumber: { billerKey: proveedor.key, supplyNumber: "10000002" } },
+        create: { billerKey: proveedor.key, supplyNumber: "10000002", amount: amount || 59.90, dueDate },
+        update: {},
+      });
     }
   });
 }

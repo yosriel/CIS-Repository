@@ -144,11 +144,11 @@ integracion("flujos bancarios por HTTP y PostgreSQL", () => {
     await request(app).put("/api/security/limits").set("Authorization", a.auth).send(limites).expect(200);
     await request(app).post("/api/qr/pay").set("Authorization", a.auth).send({ merchant: "Prueba", amount: 10 }).expect(201);
 
-    const reservas = await Promise.all(Array.from({ length: 2 }, () =>
-      request(app).post("/api/withdrawals").set("Authorization", a.auth).send({ amount: 20 })
-    ));
-    expect(reservas.map((res) => res.status).sort()).toEqual([201, 422]);
-    const retiro = reservas.find((res) => res.status === 201)!.body;
+    const monto = { amount: 20 };
+    await request(app).post("/api/withdrawals/otp/request").set("Authorization", a.auth).send(monto).expect(204);
+    const otpCode = correoSimulado.mock.lastCall![2].match(/class="nb-digit">\d</g)!.map((casilla) => casilla.at(-2)).join("");
+    const { body: retiro } = await request(app).post("/api/withdrawals").set("Authorization", a.auth).send({ ...monto, otpCode }).expect(201);
+    await request(app).post("/api/withdrawals").set("Authorization", a.auth).send({ ...monto, otpCode }).expect(400);
     await request(app).post(`/api/withdrawals/${retiro.id}/cancel`).set("Authorization", b.auth).expect(404);
     await request(app).post(`/api/withdrawals/${retiro.id}/cancel`).set("Authorization", a.auth).expect(204);
     const saldo = await request(app).get("/api/account").set("Authorization", a.auth).expect(200);

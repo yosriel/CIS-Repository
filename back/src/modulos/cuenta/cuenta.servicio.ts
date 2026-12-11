@@ -7,6 +7,8 @@ import { cifrar, descifrar } from "../../libreria/criptografia";
 import { registrarAuditoria } from "../auditoria/auditoria.servicio";
 import { actualizarReservasVencidas } from "../retiros/retiros.servicio";
 import type { MetaSolicitud } from "../../libreria/metaSolicitud";
+import { env } from "../../configuracion/entorno";
+import { bloquearCuenta, exigirTarjetaActiva } from "../seguridad/operaciones.servicio";
 
 // Una pequeña línea de crédito inicial para que una cuenta nueva no quede
 // atascada en cero por todos lados — es solo un número del libro contable
@@ -93,7 +95,7 @@ export async function obtenerResumenCuenta(idUsuario: string) {
   const cuenta = await actualizarReservasVencidas(encontrada);
 
   const deudaTarjeta = Number(cuenta.cardDebt);
-  const pagoMinimo = deudaTarjeta > 0 ? Math.round(Math.max(deudaTarjeta * 0.05, 20) * 100) / 100 : 0;
+  const pagoMinimo = Math.min(deudaTarjeta, Math.round(Math.max(deudaTarjeta * 0.05, 20) * 100) / 100);
 
   return {
     accountNumber: cuenta.accountNumber,
@@ -107,6 +109,8 @@ export async function obtenerResumenCuenta(idUsuario: string) {
     minPayment: pagoMinimo,
     cutDate: formatearFechaCorte(cuenta.cutDay),
     cardBlocked: cuenta.cardBlocked,
+    demoCardDebtAvailable: env.NOVABANK_DEMO_PAYMENTS === "1" && !cuenta.demoCardDebtLoaded && deudaTarjeta === 0,
+    demoCardDebt: cuenta.demoCardDebtLoaded === true && deudaTarjeta > 0,
     memberSince: cuenta.createdAt,
   };
 }
@@ -121,12 +125,37 @@ export async function revelarCvv(idUsuario: string, codigoOtp: string, metaSolic
     prisma.account.findUnique({ where: { userId: idUsuario } }),
   ]);
   if (!cuenta) throw new ErrorHttp(404, "Cuenta no encontrada");
+  exigirTarjetaActiva(cuenta);
 
   await verificarOtpPerfil(usuario.email, codigoOtp);
+  const actual = await prisma.account.findUniqueOrThrow({ where: { userId: idUsuario } });
+  exigirTarjetaActiva(actual);
 
   await registrarAuditoria({ userId: idUsuario, category: "TARJETA", action: "cvv_revealed", meta: metaSolicitud });
 
-  return { cvv: descifrar(cuenta.cardCvv) };
+  return { cvv: descifrar(actual.cardCvv) };
+}
+
+export async function reportarTarjeta(idUsuario: string, motivo: "theft" | "loss") {
+  await prisma.$transaction(async (tx) => {
+    const cuenta = await bloquearCuenta(tx, idUsuario);
+    exigirTarjetaActiva(cuenta);
+    await tx.account.update({ where: { id: cuenta.id }, data: { cardBlocked: true } });
+    await tx.auditLog.create({
+      data: { userId: idUsuario, category: "TARJETA", action: "card_reported", metadata: { reason: motivo } },
+    });
+  });
+  return { cardBlocked: true };
+}
+
+export async function cargarDeudaDemo(idUsuario: string) {
+  if (env.NOVABANK_DEMO_PAYMENTS !== "1") throw new ErrorHttp(404, "Demostración de pagos no habilitada");
+  const cuenta = await prisma.account.updateMany({
+    where: { userId: idUsuario, cardDebt: 0, demoCardDebtLoaded: false, creditLine: { gte: 90 } },
+    data: { cardDebt: 90, demoCardDebtLoaded: true },
+  });
+  if (!cuenta.count) throw new ErrorHttp(409, "Esta cuenta ya tiene deuda o no admite otra carga de demostración.");
+  return obtenerResumenCuenta(idUsuario);
 }
 
 export async function establecerBloqueoTarjeta(idUsuario: string, bloqueada: boolean, metaSolicitud?: MetaSolicitud) {

@@ -17,7 +17,18 @@ export async function manejadorBloqueoTarjeta(peticion: SolicitudAutenticada, re
   respuesta.json({ cardBlocked: tarjetaBloqueada });
 }
 
-const esquemaPagoTarjeta = z.object({ amount: z.number().positive() });
+const esquemaReporteTarjeta = z.strictObject({ reason: z.enum(["theft", "loss"]) });
+
+export async function manejadorReporteTarjeta(peticion: SolicitudAutenticada, respuesta: Response) {
+  const { reason } = esquemaReporteTarjeta.parse(peticion.body);
+  respuesta.json(await servicioCuenta.reportarTarjeta(peticion.user!.id, reason));
+}
+
+export async function manejadorDeudaDemo(peticion: SolicitudAutenticada, respuesta: Response) {
+  respuesta.json(await servicioCuenta.cargarDeudaDemo(peticion.user!.id));
+}
+
+const esquemaPagoTarjeta = z.object({ amount: z.number().positive().multipleOf(0.01) });
 
 export async function manejadorPagoTarjeta(peticion: SolicitudAutenticada, respuesta: Response) {
   const { amount } = esquemaPagoTarjeta.parse(peticion.body);

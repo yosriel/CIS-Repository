@@ -14,7 +14,7 @@ npm run prisma:seed
 npm run dev
 ```
 
-`npm run prisma:seed` agrega proveedores ficticios para desarrollo, con suministro `10000001`. El catálogo de cable tiene un suministro al día. Los importes se debitan del saldo de demostración. El retiro sin tarjeta reserva saldo y lo libera al cancelar o vencer. Para cobrar a proveedores o liquidar retiros reales se necesita la integración con sus redes.
+La migración agrega el suministro de pago ficticio `10000002` a cada proveedor activo. `npm run prisma:seed` conserva también los casos de desarrollo del suministro `10000001`, incluido cable al día. Los pagos se debitan del saldo de demostración y los retiros reservan saldo hasta la cancelación o el vencimiento. El entorno CIS puede habilitar `NOVABANK_DEMO_PAYMENTS=1` para cargar S/ 90 de deuda ficticia una vez por cuenta, sin debitar el saldo hasta que se pague.
 
 La API escucha en `http://localhost:3000`. `GET /health` indica que está activa y `GET /health/db` comprueba la conexión a PostgreSQL.
 
@@ -26,8 +26,9 @@ Todos estos endpoints requieren `Authorization: Bearer <accessToken>`.
 |---|---|
 | #7–#9 | `POST /api/profile/otp/request` emite el código. `POST /api/profile/email`, `/phone` y `/password` aceptan el nuevo dato y `otpCode`. Un cambio de contraseña requiere también `currentPassword` y revoca las sesiones de renovación. |
 | #10 | `GET /api/payees` lista los contactos. `POST /api/payees` crea. `PUT /api/payees/:id` edita. `DELETE /api/payees/:id` elimina. El cuerpo de alta o edición incluye `name`, `bank` y `accountNumber`. |
-| #16–#19 | `GET /api/bills/catalog?q=texto` busca proveedores activos. `POST /api/bills/affiliate` recibe `billerKey` y `supplyNumber` y devuelve el recibo afiliado. `GET /api/bills` lista los recibos. `POST /api/bills/:id/pay`, `/suspend` y `/resume` cobran, suspenden y reactivan. Un reintento de pago del mismo recibo devuelve su estado vigente. |
-| #20–#25 | `GET /api/security/limits` consulta los valores y `PUT` guarda `limitOnline`, `limitAtm`, `geoPeru` y `geoIntl`. Los topes en soles se evalúan en una ventana de 24 horas. Pagos QR, servicios y transferencias comparten el tope en línea. `POST /api/withdrawals` reserva saldo de cajero con el campo `amount`. El país se aproxima a partir de la IP verificada por el servidor. |
+| #16–#19 | `GET /api/bills/catalog?q=texto` lista proveedores activos e incluye `demoSupplyNumber` si hay un suministro ficticio con monto positivo. `POST /api/bills/affiliate` recibe `billerKey` y `supplyNumber`. `GET /api/bills` lista los recibos. `POST /api/bills/:id/pay`, `/suspend` y `/resume` cobran, suspenden y reactivan. Un reintento de pago del mismo recibo devuelve su estado vigente. |
+| #20–#25 | `GET /api/security/limits` consulta los valores y `PUT` guarda `limitOnline`, `limitAtm`, `geoPeru` y `geoIntl` mientras la tarjeta está activa. Los topes se evalúan en 24 horas. `POST /api/withdrawals/otp/request` recibe `amount` y envía un OTP vinculado a ese monto. `POST /api/withdrawals` exige `amount` y `otpCode` antes de reservar el saldo. |
+| Tarjeta | `POST /api/account/reveal-cvv` y `POST /api/account/card-report` exigen tarjeta activa. Un reporte con `reason` igual a `theft` o `loss` registra un evento y bloquea la tarjeta. `POST /api/account/demo-card-debt` carga la deuda una vez si la demo de pagos está activa. |
 | #26–#27 | `GET /api/transactions?period=7d\|30d\|90d\|all&limit=50&cursor=ID` devuelve `items` y `nextCursor`. Sin período ni cursor se conserva el listado anterior. `GET /api/transactions/spending?period=30d` devuelve monto y cantidad por categoría de débito, además del total. Los períodos usan el calendario de Lima. |
 | #28 | `POST /api/statements/send` recibe `month`, `year` y `password` de 12–64 caracteres ASCII sin espacios. Envía un PDF AES-256 al correo registrado y devuelve 204 cuando el proveedor acepta el envío. |
 | Auditoría | `POST /api/audit/events` acepta entre 1 y 50 eventos `screen_view` con el identificador `screen`. Requiere un token de acceso y guarda los eventos con el usuario de la sesión. Devuelve 204. |

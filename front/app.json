@@ -3,7 +3,7 @@
     "name": "NovaBank",
     "slug": "novabank",
     "scheme": "novabank",
-    "version": "1.0.3",
+    "version": "1.0.5",
     "orientation": "portrait",
     "icon": "./img/icon.png",
     "userInterfaceStyle": "automatic",
@@ -14,7 +14,7 @@
     },
     "android": {
       "package": "com.novira.novabank",
-      "versionCode": 4,
+      "versionCode": 6,
       "adaptiveIcon": {
         "backgroundColor": "#FFFFFF",
         "foregroundImage": "./img/adaptive-icon.png"
@@ -48,6 +48,12 @@
         }
       ],
       "expo-status-bar",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "NovaBank comprueba la ubicación de tu dispositivo al iniciar una transferencia."
+        }
+      ],
       [
         "expo-camera",
         {

@@ -1,6 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { NotificationItem, Payee, ServiceBill, Session, Tx } from './tipos';
-import { DatosDni } from '../libreria/dni';
+import { DatosDniCapturado } from '../libreria/dni';
 import {
   AccountSummary,
   accountApi,
@@ -145,7 +145,7 @@ type Usuario = {
   cardExpiry: string;
 };
 
-type PropositoOtp = 'register' | 'transfer' | 'recover' | 'edit' | null;
+type PropositoOtp = 'register' | 'transfer' | 'recover' | 'edit' | 'withdraw' | null;
 
 export type ComprobanteTransferencia = {
   amount: number;
@@ -192,6 +192,8 @@ export function usarEstadoAppInterno() {
   const [retenido, setHeld] = useState(0);
   const [lineaCredito, setCreditLine] = useState(0);
   const [deudaTarjeta, setCardDebt] = useState(0);
+  const [deudaDemoDisponible, setDeudaDemoDisponible] = useState(false);
+  const [deudaEsDemo, setDeudaEsDemo] = useState(false);
   const [pagoMinimo, setMinPayment] = useState(0);
   const [fechaCorte, setCutDate] = useState('');
   const [cargandoCuenta, setAccountLoading] = useState(false);
@@ -220,7 +222,7 @@ export function usarEstadoAppInterno() {
   const [sesiones, setSessions] = useState<SecuritySession[]>([]);
 
   const [retiro, setWithdraw] = useState<{ id: string; code: string; qr: string; deadline: number; amount: number } | null>(null);
-  const [dniEscaneado, setDniEscaneado] = useState<DatosDni | null>(null);
+  const [dniEscaneado, setDniEscaneado] = useState<DatosDniCapturado | null>(null);
   const [fotoFrenteDni, setFotoFrenteDni] = useState<string | null>(null);
   const [numeroFrenteDni, setNumeroFrenteDni] = useState<string | null>(null);
   // Se guarda el código apenas se verifica el correo en el formulario de
@@ -261,6 +263,8 @@ export function usarEstadoAppInterno() {
     setHeld(summary.heldBalance);
     setCreditLine(summary.creditLine);
     setCardDebt(summary.cardDebt);
+    setDeudaDemoDisponible(summary.demoCardDebtAvailable === true);
+    setDeudaEsDemo(summary.demoCardDebt === true);
     setMinPayment(summary.minPayment);
     setCutDate(summary.cutDate);
     setCardBlocked(summary.cardBlocked);
@@ -330,17 +334,19 @@ export function usarEstadoAppInterno() {
   const cargarSeguridad = useCallback(async () => {
     try {
       const refreshToken = await obtenerTokenRefresco();
-      const [alertsRes, limitsRes, sessionsRes] = await Promise.all([
+      const [alertsRes, limitsRes, sessionsRes] = await Promise.allSettled([
         securityApi.getAlerts(),
         securityApi.getLimits(),
         refreshToken ? securityApi.listSessions(refreshToken) : Promise.resolve([]),
       ]);
-      setAlerts(alertsRes);
-      setLimiteEnLinea(limitsRes.limitOnline);
-      setLimiteCajero(limitsRes.limitAtm);
-      setGeoPeru(limitsRes.geoPeru);
-      setGeoInternacional(limitsRes.geoIntl);
-      setSessions(sessionsRes);
+      if (alertsRes.status === 'fulfilled') setAlerts(alertsRes.value);
+      if (limitsRes.status === 'fulfilled') {
+        setLimiteEnLinea(limitsRes.value.limitOnline);
+        setLimiteCajero(limitsRes.value.limitAtm);
+        setGeoPeru(limitsRes.value.geoPeru);
+        setGeoInternacional(limitsRes.value.geoIntl);
+      }
+      if (sessionsRes.status === 'fulfilled') setSessions(sessionsRes.value);
     } catch {
       // Se deja lo último que se cargó tal cual.
     }
@@ -614,6 +620,16 @@ export function usarEstadoAppInterno() {
     }
   }, []);
 
+  const reportarTarjeta = useCallback(async (motivo: 'theft' | 'loss') => {
+    try {
+      const { cardBlocked } = await accountApi.reportarTarjeta(motivo);
+      setCardBlocked(cardBlocked);
+      return { ok: true as const };
+    } catch (err) {
+      return { ok: false as const, message: err instanceof ApiError ? err.message : 'No se pudo registrar el reporte. Intenta de nuevo.' };
+    }
+  }, []);
+
   // "Bloquear todo" real: bloquea la tarjeta del lado del servidor (el
   // mismo endpoint que el interruptor de la pantalla de Tarjeta) y revoca
   // cualquier otra sesión activa, para que un celular perdido/robado no
@@ -769,9 +785,19 @@ export function usarEstadoAppInterno() {
   // en el momento en que se genera un código (aquí no hay una red de
   // cajeros real contra la cual canjearlo después) — cancelar emite un
   // reembolso real, renovar rota el código sin mover dinero de nuevo.
-  const generarRetiro = useCallback(async (amount: number) => {
+  const solicitarOtpRetiro = useCallback(async (amount: number) => {
     try {
-      const w = await withdrawalsApi.create(amount);
+      await withdrawalsApi.requestOtp(amount);
+      iniciarOtp('withdraw');
+      return { ok: true as const };
+    } catch (err) {
+      return { ok: false as const, message: err instanceof ApiError ? err.message : 'No se pudo enviar el código. Intenta de nuevo.' };
+    }
+  }, [iniciarOtp]);
+
+  const generarRetiro = useCallback(async (amount: number, codigo: string) => {
+    try {
+      const w = await withdrawalsApi.create(amount, codigo);
       setWithdraw({ id: w.id, code: w.code, qr: `NOVABANK|WD|${w.code}|${w.amount}`, deadline: new Date(w.expiresAt).getTime(), amount: w.amount });
       refrescarCuenta();
       return { ok: true as const };
@@ -784,27 +810,22 @@ export function usarEstadoAppInterno() {
     }
   }, [refrescarCuenta]);
 
-  const cancelarRetiro = useCallback(() => {
-    if (!retiro) return;
-    const id = retiro.id;
-    setWithdraw(null); // optimistic
-    withdrawalsApi.cancel(id).then(refrescarCuenta).catch(() => {});
-  }, [retiro, refrescarCuenta]);
-
-  const renovarRetiro = useCallback(async () => {
-    if (!retiro) return;
+  const cancelarRetiro = useCallback(async () => {
+    if (!retiro) return { ok: true as const };
     try {
-      const w = await withdrawalsApi.renew(retiro.id);
-      setWithdraw({ id: w.id, code: w.code, qr: `NOVABANK|WD|${w.code}|${w.amount}`, deadline: new Date(w.expiresAt).getTime(), amount: w.amount });
-    } catch {
-      // se deja el estado expirado tal cual; el botón sigue disponible para reintentar
+      await withdrawalsApi.cancel(retiro.id);
+      setWithdraw(null);
+      refrescarCuenta();
+      return { ok: true as const };
+    } catch (err) {
+      return { ok: false as const, message: err instanceof ApiError ? err.message : 'No se pudo cancelar el retiro. Intenta de nuevo.' };
     }
-  }, [retiro]);
+  }, [retiro, refrescarCuenta]);
 
   const pagarRecibo = useCallback(async (billId: string) => {
     try {
       await billsApi.pay(billId);
-      refrescarCuenta();
+      await refrescarCuenta();
       return { ok: true as const };
     } catch (err) {
       return { ok: false as const, message: err instanceof ApiError ? err.message : 'No se pudo pagar el servicio. Intenta de nuevo.' };
@@ -855,9 +876,19 @@ export function usarEstadoAppInterno() {
     try {
       const summary = await accountApi.pagarTarjeta(amount);
       applyAccountSummary(summary);
-      return { ok: true as const };
+      refrescarCuenta();
+      return { ok: true as const, saldo: summary.availableBalance };
     } catch (err) {
       return { ok: false as const, message: err instanceof ApiError ? err.message : 'No se pudo procesar el pago. Intenta de nuevo.' };
+    }
+  }, [applyAccountSummary, refrescarCuenta]);
+
+  const cargarDeudaDemo = useCallback(async () => {
+    try {
+      applyAccountSummary(await accountApi.cargarDeudaDemo());
+      return { ok: true as const };
+    } catch (err) {
+      return { ok: false as const, message: err instanceof ApiError ? err.message : 'No se pudo cargar la deuda de demostración.' };
     }
   }, [applyAccountSummary]);
 
@@ -893,7 +924,7 @@ export function usarEstadoAppInterno() {
     usuario, usuarioPendiente,
     disponible, retenido, lineaCredito, deudaTarjeta, pagoMinimo, fechaCorte, cargandoCuenta, refrescarCuenta,
     transacciones, destinatarios, notificaciones, servicios,
-    tarjetaBloqueada, solicitarBloqueoTarjeta,
+    tarjetaBloqueada, solicitarBloqueoTarjeta, reportarTarjeta,
     modoPanico, abrirPanico, cerrarPanico,
     intentos, bloqueadoHasta, tiempoBloqueoRestante,
     otp, propositoOtp, otpRestante, contextoOtp, iniciarOtp, reenviarOtp, verificarOtp, setPropositoOtp,
@@ -902,11 +933,11 @@ export function usarEstadoAppInterno() {
     solicitarOtpTransferencia, ejecutarTransferencia, agregarDestinatario, editarDestinatario, eliminarDestinatario,
     iniciarRecuperacion,
     solicitarOtpPerfil, confirmarCambioCorreo, confirmarCambioTelefono, cambiarContrasena,
-    retiro, retiroRestante, retiroExpirado, generarRetiro, cancelarRetiro, renovarRetiro,
+    retiro, retiroRestante, retiroExpirado, solicitarOtpRetiro, generarRetiro, cancelarRetiro,
     dniEscaneado, setDniEscaneado,
     fotoFrenteDni, setFotoFrenteDni,
     numeroFrenteDni, setNumeroFrenteDni,
-    pagarRecibo, pagarQr, pagarTarjeta, revelarCvv, afiliarServicio, suspenderRecibo, reanudarRecibo,
+    pagarRecibo, pagarQr, pagarTarjeta, cargarDeudaDemo, deudaDemoDisponible, deudaEsDemo, revelarCvv, afiliarServicio, suspenderRecibo, reanudarRecibo,
     marcarTodasNotifLeidas, marcarNotifLeida, limpiarNotificaciones,
     limiteEnLinea, setLimiteEnLinea, limiteCajero, setLimiteCajero, geoPeru, setGeoPeru, geoInternacional, setGeoInternacional,
     alertas, alternarAlerta,

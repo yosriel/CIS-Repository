@@ -6,9 +6,8 @@ import geoip from "geoip-lite";
 // de LoginEvent/RefreshToken como para el rastro de auditoría (ver
 // modules/audit). country/city son un cálculo aproximado a partir de la IP
 // de la solicitud (base de datos offline tipo MaxMind-lite, sin llamada
-// externa); esto NO es un ubigeo peruano preciso (departamento/provincia/
-// distrito), que requeriría que la app pida la ubicación por GPS — no está
-// implementado.
+// externa). El geocontrol de la API usa este país aproximado. La ubicación
+// del dispositivo se comprueba en el cliente y no se envía al servidor.
 export interface MetaSolicitud {
   ip?: string;
   userAgent?: string;
