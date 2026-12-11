@@ -74,10 +74,10 @@ export async function establecerSuspension(userId: string, id: string, suspended
 }
 
 export async function pagarRecibo(userId: string, id: string, meta: MetaSolicitud) {
-  return prisma.$transaction(async (tx) => {
+  const resultado = await prisma.$transaction(async (tx) => {
     const recibo = await tx.bill.findUnique({ where: { id, userId } });
     if (!recibo) throw new ErrorHttp(404, "Servicio no encontrado");
-    if (recibo.paid) return reciboPublico(recibo);
+    if (recibo.paid) return { bill: reciboPublico(recibo), receipt: null };
     if (recibo.suspended) throw new ErrorHttp(409, "Reactiva el servicio antes de pagarlo");
 
     const cuenta = await bloquearCuenta(tx, userId);
@@ -87,12 +87,12 @@ export async function pagarRecibo(userId: string, id: string, meta: MetaSolicitu
     });
     if (!cobrado.count) {
       const actual = await tx.bill.findUniqueOrThrow({ where: { id, userId } });
-      if (actual.paid) return reciboPublico(actual);
+      if (actual.paid) return { bill: reciboPublico(actual), receipt: null };
       throw new ErrorHttp(409, "Reactiva el servicio antes de pagarlo");
     }
 
     await debitarConLimite(tx, cuenta, recibo.amount, "online", meta);
-    await registrarTransaccion(tx, userId, cuenta.id, {
+    const transaccion = await registrarTransaccion(tx, userId, cuenta.id, {
       kind: "DEBIT",
       category: "SERVICIOS",
       name: recibo.name,
@@ -102,6 +102,7 @@ export async function pagarRecibo(userId: string, id: string, meta: MetaSolicitu
       iconBg: "#EDF2F8",
       iconFg: "#133A63",
     });
-    return reciboPublico({ ...recibo, paid: true });
+    return { bill: reciboPublico({ ...recibo, paid: true }), receipt: { transactionId: transaccion.id, createdAt: transaccion.createdAt } };
   });
+  return { ...resultado.bill, ...(resultado.receipt ?? {}) };
 }

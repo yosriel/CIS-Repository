@@ -10,7 +10,6 @@ import { BotonVolver, CasillasOtp, Fila, TituloPantalla } from '../../componente
 import CampoTexto from '../../componentes/CampoTexto';
 import { BotonFantasma, BotonPrimario } from '../../componentes/Botones';
 import Icono from '../../componentes/Icono';
-import { MarcaLogo } from '../../componentes/Logo';
 import { usarTema } from '../../tema/ContextoTema';
 import { fuentes } from '../../tema/estilos';
 import { dinero, mmss } from '../../libreria/formato';
@@ -20,6 +19,7 @@ import { usarIdioma } from '../../i18n/ContextoIdioma';
 import type { Payee } from '../../estado/tipos';
 import { withTimeout } from '../../libreria/api';
 import { usarBarraNavegacion } from '../../navegacion/ContextoBarra';
+import ComprobantePago from '../../componentes/ComprobantePago';
 
 type Navegacion = CompositeNavigationProp<NativeStackNavigationProp<ListaParametrosRaiz>, BottomTabNavigationProp<ListaParametrosPestanas>>;
 type Paso = 'form' | 'otp' | 'done' | 'error';
@@ -375,34 +375,24 @@ export default function PantallaTransferencia() {
       )}
 
       {paso === 'done' && comprobante && (
-        <View style={{ alignItems: 'center', paddingTop: 8 }}>
-          <View style={{ width: 74, height: 74, borderRadius: 37, backgroundColor: '#EAF9F1', alignItems: 'center', justifyContent: 'center' }}>
-            <Icono name="check" size={40} color="#21A26B" />
-          </View>
-          <Text style={{ marginTop: 18, fontFamily: fuentes.heading, fontSize: 24, letterSpacing: -0.8, color: tema.tinta }}>{t('transfer.sent')}</Text>
-          <Text style={{ marginTop: 7, fontFamily: fuentes.body, fontSize: 13.5, color: tema.medio }}>{t('transfer.sentSubtitle')}</Text>
-
-          <View style={{ marginTop: 20, width: '100%', borderRadius: 20, backgroundColor: tema.superficie, borderWidth: 1, borderColor: tema.linea, borderStyle: 'dashed', padding: 22 }}>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                <MarcaLogo size={22} />
-                <Text style={{ fontFamily: fuentes.displaySemi, fontSize: 12, letterSpacing: 2, textTransform: 'uppercase', color: '#123A63' }}>NovaBank</Text>
-              </View>
-              <View style={{ paddingHorizontal: 9, paddingVertical: 4, borderRadius: 8, backgroundColor: '#EAF9F1' }}>
-                <Text style={{ fontFamily: fuentes.bodyBold, fontSize: 10.5, color: '#21A26B' }}>{t('transfer.completedBadge')}</Text>
-              </View>
-            </View>
-            <Text style={{ marginTop: 14, fontFamily: fuentes.heading, fontSize: 30, letterSpacing: -1.1, color: tema.tinta }}>{dinero(comprobante.amount)}</Text>
-            <View style={{ marginTop: 16, gap: 10 }}>
-              <Fila label={t('transfer.recipientLabel')} value={comprobante.payee.name} />
-              <Fila label={t('transfer.bankLabel')} value={`${comprobante.payee.bank} •••• ${comprobante.payee.account.slice(-4)}`} />
-              <Fila label={t('transfer.dateLabel')} value={comprobante.date} />
-              <Fila label={t('transfer.referenceLabel')} value={comprobante.reference} />
-            </View>
-          </View>
-
-          <BotonFantasma label={t('transfer.share')} icon="share" onPress={() => compartirComprobante(comprobante)} style={{ marginTop: 18, width: '100%', height: 50 }} />
-          <BotonPrimario label={t('transfer.newTransfer')} onPress={reiniciar} style={{ marginTop: 10, width: '100%', height: 50 }} />
+        <View style={{ paddingTop: 8, paddingBottom: 18 }}>
+          <ComprobantePago
+            status={t('transfer.sent')}
+            headline={t('payment.transferHeadline')}
+            entity={comprobante.payee.name}
+            amount={dinero(comprobante.amount)}
+            subtitle={t('payment.transferMessage', { name: comprobante.payee.name })}
+            typeLabel={t('payment.transferType')}
+            icon="swap_horiz"
+            details={[
+              { label: t('payment.concept'), value: comprobante.concept },
+              { label: t('transfer.bankLabel'), value: `${comprobante.payee.bank} ···· ${comprobante.payee.account.slice(-4)}` },
+              { label: t('payment.dateTime'), value: comprobante.date },
+              { label: t('payment.reference'), value: comprobante.reference, monospaced: true },
+            ]}
+          />
+          <BotonFantasma label={t('payment.shareReceipt')} icon="share" onPress={() => compartirComprobante(comprobante)} style={{ marginTop: 16, width: '100%', height: 50 }} />
+          <BotonPrimario label={t('services.backHome')} onPress={() => nav.navigate('Main' as never)} style={{ marginTop: 10, width: '100%', height: 50 }} />
         </View>
       )}
 

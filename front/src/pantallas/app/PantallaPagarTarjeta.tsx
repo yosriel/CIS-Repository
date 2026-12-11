@@ -1,9 +1,11 @@
 import React, { useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, Share, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
+import { useNavigation } from '@react-navigation/native';
+import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import Pantalla from '../../componentes/Pantalla';
 import { TituloPantalla } from '../../componentes/Primitivas';
-import { BotonFantasma, BotonDorado } from '../../componentes/Botones';
+import { BotonFantasma, BotonDorado, BotonPrimario } from '../../componentes/Botones';
 import Icono from '../../componentes/Icono';
 import { usarTema } from '../../tema/ContextoTema';
 import { fuentes } from '../../tema/estilos';
@@ -12,15 +14,19 @@ import { usarEstadoApp } from '../../estado/ContextoEstadoApp';
 import { usarIdioma } from '../../i18n/ContextoIdioma';
 import { usarAutorizacionPago } from '../../estado/usarAutorizacionPago';
 import { usarBarraNavegacion } from '../../navegacion/ContextoBarra';
+import { ListaParametrosRaiz } from '../../navegacion/tipos';
+import ComprobantePago from '../../componentes/ComprobantePago';
+import { fechaHoraComprobante } from '../../libreria/formato';
 
 export default function PantallaPagarTarjeta() {
+  const nav = useNavigation<NativeStackNavigationProp<ListaParametrosRaiz>>();
   const { tema } = usarTema();
-  const { t } = usarIdioma();
+  const { t, language } = usarIdioma();
   const { usuario, deudaTarjeta, pagoMinimo, lineaCredito, fechaCorte, pagarTarjeta, cargarDeudaDemo, deudaDemoDisponible, deudaEsDemo } = usarEstadoApp();
   const { solicitar: autorizarPago, dialogo: dialogoAutorizacion } = usarAutorizacionPago();
   const mostrarBarra = usarBarraNavegacion();
   const [plan, setPlan] = useState<'full' | 'min' | 'partial'>('full');
-  const [pago, setPago] = useState<{ monto: number; saldo: number } | null>(null);
+  const [pago, setPago] = useState<{ monto: number; saldo: number; receipt?: { transactionId: string; createdAt: string } } | null>(null);
   const [pagando, setPagando] = useState(false);
   const [error, setError] = useState<string | null>(null);
   React.useEffect(() => {
@@ -48,7 +54,7 @@ export default function PantallaPagarTarjeta() {
         setError(resultado.message);
         return;
       }
-      setPago({ monto, saldo: resultado.saldo });
+      setPago({ monto, saldo: resultado.saldo, receipt: resultado.receipt });
     });
   };
 
@@ -62,17 +68,27 @@ export default function PantallaPagarTarjeta() {
   };
 
   if (pago) {
+    const mensaje = t('payment.cardMessage', { balance: dinero(pago.saldo) });
+    const compartir = () => Share.share({ message: `${t('payCard.paid')} · ${dinero(pago.monto)}\n${mensaje}${pago.receipt ? `\n${t('payment.reference')}: NV-${pago.receipt.transactionId.toUpperCase()}` : ''}` }).catch(() => {});
     return (
       <Pantalla bg={tema.fondo}>
-        <View style={{ alignItems: 'center', paddingTop: 70 }}>
-          <View style={{ width: 82, height: 82, borderRadius: 41, backgroundColor: tema.fondoOk, alignItems: 'center', justifyContent: 'center' }}>
-            <Icono name="check" size={44} color={tema.verde} />
-          </View>
-          <Text style={{ marginTop: 22, fontFamily: fuentes.heading, fontSize: 24, letterSpacing: -0.8, color: tema.tinta }}>{t('payCard.paid')}</Text>
-          <Text style={{ marginTop: 9, textAlign: 'center', fontFamily: fuentes.body, fontSize: 13.5, lineHeight: 19, color: tema.medio }}>
-            {t('payCard.paidDetails', { amount: dinero(pago.monto), balance: dinero(pago.saldo) })}
-          </Text>
-          <BotonFantasma label={t('payCard.backToCard')} onPress={() => setPago(null)} style={{ marginTop: 24, width: '100%' }} />
+        <View style={{ paddingTop: 10, paddingBottom: 18 }}>
+          <ComprobantePago
+            status={t('payment.completed')}
+            headline={t('payCard.paid')}
+            entity={`${t('payCard.title')} ···${usuario.cardNumber.slice(-4)}`}
+            amount={dinero(pago.monto)}
+            subtitle={mensaje}
+            typeLabel={t('payment.cardType')}
+            icon="credit_card"
+            details={[
+              { label: t('payment.method'), value: `${t('payment.novaAccount')} ···${usuario.accountNumber.slice(-4)}` },
+              ...(pago.receipt?.createdAt ? [{ label: t('payment.dateTime'), value: fechaHoraComprobante(pago.receipt.createdAt, language) }] : []),
+              ...(pago.receipt?.transactionId ? [{ label: t('payment.reference'), value: `NV-${pago.receipt.transactionId.toUpperCase()}`, monospaced: true }] : []),
+            ]}
+          />
+          <BotonFantasma label={t('payment.shareReceipt')} icon="share" onPress={compartir} style={{ marginTop: 16, width: '100%', height: 50 }} />
+          <BotonPrimario label={t('services.backHome')} onPress={() => nav.navigate('Main' as never)} style={{ marginTop: 10, width: '100%', height: 50 }} />
         </View>
       </Pantalla>
     );

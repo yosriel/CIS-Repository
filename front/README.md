@@ -40,7 +40,7 @@ Para los flujos de demostración, usa una cuenta de desarrollo. En **Transferir*
 
 En **Servicios**, abre un proveedor y pulsa **Usar código de prueba 10000002**. Antes del cobro, confirma con Face ID si está configurado o con tu contraseña. El recibo incluye un botón para volver al inicio. En **Retiro sin tarjeta**, elige el monto y confirma el OTP del correo antes de reservar saldo. En **Pago de tarjeta**, carga S/ 90 de deuda ficticia si la opción está disponible y confirma el pago con Face ID o contraseña. La carga está disponible una vez por cuenta.
 
-En **Tarjeta**, bloquear, desbloquear y reportar robo o pérdida requiere el OTP enviado al correo. El bloqueo deshabilita CVV, límites, geocontrol y reporte. En **Perfil** puedes enviar el estado de cuenta. El PDF se protege con el DNI de la cuenta.
+En **Tarjeta**, bloquear, desbloquear y reportar robo o pérdida requiere el OTP enviado al correo. El bloqueo deshabilita CVV, límites, geocontrol y reporte. Los comprobantes de transferencia, servicios, QR y tarjeta comparten el diseño nativo adaptativo, muestran referencias reales cuando están disponibles y permiten compartir y volver al inicio. En **Perfil** puedes enviar el estado de cuenta. El PDF se protege con el DNI e incluye saldos de apertura y cierre para comparar con el saldo disponible de la app.
 
 Durante el alta, el APK lee el documento en el equipo y permite corregir los nombres. Si el servidor tiene Decolecta activo, compara esos datos después de comprobar el OTP de registro.
 

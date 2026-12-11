@@ -832,9 +832,9 @@ export function usarEstadoAppInterno() {
 
   const pagarRecibo = useCallback(async (billId: string) => {
     try {
-      await billsApi.pay(billId);
+      const pago = await billsApi.pay(billId);
       await refrescarCuenta();
-      return { ok: true as const };
+      return { ok: true as const, receipt: { transactionId: pago.transactionId, createdAt: pago.createdAt } };
     } catch (err) {
       return { ok: false as const, message: err instanceof ApiError ? err.message : 'No se pudo pagar el servicio. Intenta de nuevo.' };
     }
@@ -873,7 +873,7 @@ export function usarEstadoAppInterno() {
   const pagarQr = useCallback(async (merchant: string, amount: number) => {
     try {
       const receipt = await qrApi.pay(merchant, amount);
-      refrescarCuenta();
+      await refrescarCuenta();
       return { ok: true as const, receipt };
     } catch (err) {
       return { ok: false as const, message: err instanceof ApiError ? err.message : 'No se pudo completar el pago. Intenta de nuevo.' };
@@ -885,7 +885,7 @@ export function usarEstadoAppInterno() {
       const summary = await accountApi.pagarTarjeta(amount);
       applyAccountSummary(summary);
       refrescarCuenta();
-      return { ok: true as const, saldo: summary.availableBalance };
+      return { ok: true as const, saldo: summary.availableBalance, receipt: summary.paymentReceipt };
     } catch (err) {
       return { ok: false as const, message: err instanceof ApiError ? err.message : 'No se pudo procesar el pago. Intenta de nuevo.' };
     }

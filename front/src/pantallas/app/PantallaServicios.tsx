@@ -1,32 +1,34 @@
 /* istanbul ignore file -- detalle/pago/suspensión de recibos; ramas de error cubiertas en E2E */
 import React, { useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, Share, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import Pantalla from '../../componentes/Pantalla';
 import { BotonVolver, TituloPantalla } from '../../componentes/Primitivas';
-import { BotonFantasma, BotonDorado } from '../../componentes/Botones';
+import { BotonFantasma, BotonDorado, BotonPrimario } from '../../componentes/Botones';
 import Icono from '../../componentes/Icono';
 import { usarTema } from '../../tema/ContextoTema';
 import { fuentes } from '../../tema/estilos';
-import { dinero } from '../../libreria/formato';
+import { dinero, fechaHoraComprobante } from '../../libreria/formato';
 import { usarEstadoApp } from '../../estado/ContextoEstadoApp';
 import { ServiceBill } from '../../estado/tipos';
 import { ListaParametrosRaiz } from '../../navegacion/tipos';
 import { usarIdioma } from '../../i18n/ContextoIdioma';
 import { usarAutorizacionPago } from '../../estado/usarAutorizacionPago';
 import { usarBarraNavegacion } from '../../navegacion/ContextoBarra';
+import ComprobantePago from '../../componentes/ComprobantePago';
 
 export default function PantallaServicios() {
   const nav = useNavigation<NativeStackNavigationProp<ListaParametrosRaiz>>();
   const { tema } = usarTema();
-  const { t } = usarIdioma();
+  const { t, language } = usarIdioma();
   const { servicios, disponible, pagarRecibo, suspenderRecibo, reanudarRecibo } = usarEstadoApp();
   const { solicitar: autorizarPago, dialogo: dialogoAutorizacion } = usarAutorizacionPago();
   const mostrarBarra = usarBarraNavegacion();
   const [seleccionado, setSeleccionado] = useState<ServiceBill | null>(null);
   const [listo, setListo] = useState(false);
+  const [datosPago, setDatosPago] = useState<{ transactionId?: string; createdAt?: string } | null>(null);
   const [pagando, setPagando] = useState(false);
   const [alternando, setAlternando] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -38,7 +40,6 @@ export default function PantallaServicios() {
   const enviar = async () => {
     if (!seleccionado || pagando) return;
     await autorizarPago(async () => {
-    await autorizarPago(async () => {
       setPagando(true);
       setError(null);
       const resultado = await pagarRecibo(seleccionado.id);
@@ -47,8 +48,8 @@ export default function PantallaServicios() {
         setError(resultado.message);
         return;
       }
+      setDatosPago(resultado.receipt);
       setListo(true);
-    });
     });
   };
 
@@ -67,18 +68,29 @@ export default function PantallaServicios() {
   };
 
   if (listo && seleccionado) {
+    const mensaje = t('payment.serviceMessage', { name: seleccionado.name });
+    const compartir = () => Share.share({ message: `${t('payment.serviceHeadline')} · ${dinero(seleccionado.amount)}\n${mensaje}${datosPago?.transactionId ? `\n${t('payment.reference')}: NV-${datosPago.transactionId.toUpperCase()}` : ''}` }).catch(() => {});
     return (
       <Pantalla bg={tema.fondo}>
-        <View style={{ alignItems: 'center', paddingTop: 70 }}>
-          <View style={{ width: 82, height: 82, borderRadius: 41, backgroundColor: tema.fondoOk, alignItems: 'center', justifyContent: 'center' }}>
-            <Icono name="check" size={44} color={tema.verde} />
-          </View>
-          <Text style={{ marginTop: 22, fontFamily: fuentes.heading, fontSize: 24, letterSpacing: -0.8, color: tema.tinta }}>{t('services.receiptPaid')}</Text>
-          <Text style={{ marginTop: 9, textAlign: 'center', fontFamily: fuentes.body, fontSize: 13.5, lineHeight: 19, color: tema.medio }}>
-            {t('services.receiptPaidBody', { name: seleccionado.name, amount: dinero(seleccionado.amount) })}
-          </Text>
-          <BotonFantasma label={t('services.backHome')} onPress={() => nav.navigate('Main' as never)} style={{ marginTop: 24, width: '100%' }} />
-        {dialogoAutorizacion}
+        <View style={{ paddingTop: 10, paddingBottom: 18 }}>
+          <ComprobantePago
+            status={t('payment.serviceStatus')}
+            headline={t('payment.serviceHeadline')}
+            entity={seleccionado.name}
+            amount={dinero(seleccionado.amount)}
+            subtitle={mensaje}
+            typeLabel={t('payment.serviceType')}
+            icon="receipt_long"
+            details={[
+              { label: t('payment.contract'), value: seleccionado.supplyNumber, monospaced: true },
+              { label: t('services.period'), value: seleccionado.period },
+              { label: t('payment.method'), value: t('payment.novaAccount') },
+              ...(datosPago?.createdAt ? [{ label: t('payment.dateTime'), value: fechaHoraComprobante(datosPago.createdAt, language) }] : []),
+              ...(datosPago?.transactionId ? [{ label: t('payment.reference'), value: `NV-${datosPago.transactionId.toUpperCase()}`, monospaced: true }] : []),
+            ]}
+          />
+          <BotonFantasma label={t('payment.shareReceipt')} icon="share" onPress={compartir} style={{ marginTop: 16, width: '100%', height: 50 }} />
+          <BotonPrimario label={t('services.backHome')} onPress={() => nav.navigate('Main' as never)} style={{ marginTop: 10, width: '100%', height: 50 }} />
         </View>
       </Pantalla>
     );

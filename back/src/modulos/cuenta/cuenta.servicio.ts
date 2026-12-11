@@ -192,13 +192,13 @@ export async function pagarTarjeta(idUsuario: string, monto: number, metaSolicit
     throw new ErrorHttp(400, "Saldo insuficiente");
   }
 
-  await prisma.$transaction(async (tx) => {
+  const transaccion = await prisma.$transaction(async (tx) => {
     const actualizada = await tx.account.updateMany({
       where: { userId: idUsuario, availableBalance: { gte: monto }, cardDebt: { gte: monto } },
       data: { availableBalance: { decrement: monto }, cardDebt: { decrement: monto } },
     });
     if (!actualizada.count) throw new ErrorHttp(409, "El saldo o la deuda cambiaron, vuelve a consultar");
-    await registrarTransaccion(
+    return registrarTransaccion(
       tx,
       idUsuario,
       cuenta.id,
@@ -217,5 +217,8 @@ export async function pagarTarjeta(idUsuario: string, monto: number, metaSolicit
 
   await registrarAuditoria({ userId: idUsuario, category: "TARJETA", action: "card_payment_completed", metadata: { amount: monto }, meta: metaSolicitud });
 
-  return obtenerResumenCuenta(idUsuario);
+  return {
+    ...await obtenerResumenCuenta(idUsuario),
+    paymentReceipt: { transactionId: transaccion.id, createdAt: transaccion.createdAt },
+  };
 }

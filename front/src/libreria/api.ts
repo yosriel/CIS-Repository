@@ -180,6 +180,7 @@ export type AccountSummary = {
   demoCardDebtAvailable?: boolean;
   demoCardDebt?: boolean;
   memberSince: string;
+  paymentReceipt?: { transactionId: string; createdAt: string };
 };
 
 export const accountApi = {
@@ -440,8 +441,8 @@ export const billsApi = {
     return authedRequest('/api/bills/affiliate', { method: 'POST', body: JSON.stringify({ billerKey, supplyNumber }) });
   },
 
-  async pay(id: string) {
-    await authedRequest(`/api/bills/${id}/pay`, { method: 'POST' });
+  async pay(id: string): Promise<ApiBill & { transactionId?: string; createdAt?: string }> {
+    return authedRequest(`/api/bills/${id}/pay`, { method: 'POST' });
   },
 
   async suspend(id: string): Promise<ApiBill> {
