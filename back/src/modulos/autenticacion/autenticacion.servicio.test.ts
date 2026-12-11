@@ -22,7 +22,9 @@ jest.mock("../verificacion/otp.servicio", () => ({
   solicitarOtpRestablecerContrasena: jest.fn(),
   verificarOtpRestablecerContrasena: jest.fn(),
   verificarOtpRegistro: jest.fn(),
+  verificarOtpRegistroPrevio: jest.fn(),
 }));
+jest.mock("../dni/dni.servicio", () => ({ verificarDniRegistro: jest.fn() }));
 jest.mock("../cuenta/cuenta.servicio", () => ({ crearCuentaParaUsuario: jest.fn() }));
 jest.mock("../verificacion/rostro.servicio", () => ({ compareFaces: jest.fn() }));
 jest.mock("../../libreria/cloudinary", () => ({ subirReferenciaFacial: jest.fn() }));
@@ -33,13 +35,35 @@ import {
   iniciarSesion,
   iniciarSesionConRostro,
   refrescarSesion,
+  registrar,
   solicitarRestablecerContrasena,
 } from "./autenticacion.servicio";
+import { env } from "../../configuracion/entorno";
+import { ErrorHttp } from "../../intermediarios/manejadorErrores";
+import { verificarDniRegistro } from "../dni/dni.servicio";
+import { verificarOtpRegistro, verificarOtpRegistroPrevio } from "../verificacion/otp.servicio";
 
 const meta = { ip: "127.0.0.1", userAgent: "Jest" };
 
 describe("servicio de autenticación", () => {
   beforeEach(() => jest.clearAllMocks());
+
+  it("verifica la posesión del correo antes de consultar el DNI", async () => {
+    const original = env.DNI_PROVIDER_TOKEN;
+    env.DNI_PROVIDER_TOKEN = "token-de-prueba";
+    userFindUnique.mockResolvedValue(null);
+    jest.mocked(verificarOtpRegistroPrevio).mockRejectedValueOnce(new ErrorHttp(400, "Código incorrecto"));
+    try {
+      await expect(registrar({
+        email: "registro@example.test", fullName: "Una persona de prueba",
+        password: "NovaTest2026", dni: "00000000", otpCode: "123456",
+      }, meta)).rejects.toMatchObject({ status: 400 });
+      expect(verificarDniRegistro).not.toHaveBeenCalled();
+      expect(verificarOtpRegistro).not.toHaveBeenCalled();
+    } finally {
+      env.DNI_PROVIDER_TOKEN = original;
+    }
+  });
 
   it("rechaza login con un correo inexistente y registra el intento", async () => {
     userFindUnique.mockResolvedValue(null);

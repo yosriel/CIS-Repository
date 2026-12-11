@@ -1,6 +1,6 @@
 # NovaBank móvil
 
-Aplicación de demostración con Expo SDK 57 (Expo 57.0.34), React Native 0.86 y React 19.2.3. Usa [NovaBank API](https://github.com/ravichagua/NovaBank_Backend) para registrar movimientos y administrar preferencias.
+Aplicación de demostración con Expo SDK 57 (Expo 57.0.34), React Native 0.86 y React 19.2.3. Usa la [API de CIS](../back/README.md) para registrar movimientos y administrar preferencias.
 
 ## Requisitos
 
@@ -37,3 +37,5 @@ El APK de depuración se genera en `android/app/build/outputs/apk/debug/app-debu
 Para el APK distribuible, configura `EXPO_PUBLIC_API_URL` en el entorno `production` de EAS con la URL HTTPS del backend actualizado. Usa `npx eas-cli build --platform android --profile production` con la clave de firma del proyecto. El perfil valida la URL antes de compilar. Comprueba en un dispositivo físico que el servicio responda desde otra red y que el APK pueda iniciar sesión, recibir OTP de correo y completar los flujos con los proveedores configurados.
 
 Para probar los flujos desde la aplicación, usa una cuenta de desarrollo. En Transferir puedes registrar, editar y eliminar contactos. En Servicios puedes buscar un proveedor, consultar el suministro de prueba `10000001`, pagar y cambiar la suspensión. Desde Inicio, abre Ver historial para filtrar el historial y abrir el desglose de gastos. En Perfil encuentras los límites, el geocontrol, el estado de cuenta con contraseña elegida y los cambios de datos con confirmación por correo.
+
+Durante el alta, el APK lee el documento en el equipo y permite corregir los nombres. Si el servidor tiene Decolecta activo, compara esos datos después de comprobar el OTP de registro.

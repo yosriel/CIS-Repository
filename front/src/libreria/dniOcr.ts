@@ -101,12 +101,8 @@ export async function analizarFrenteDni(uri: string): Promise<AnalisisFrenteDni>
     const birthDate = birth ? `${String(birth.dd).padStart(2, '0')}/${String(birth.mm).padStart(2, '0')}/${birth.yyyy}` : null;
     const age = birthDate ? calcularEdad(birthDate) : null;
 
-    console.log('[dniOcr] raw text:', JSON.stringify(result.text));
-    console.log('[dniOcr] dates:', dates, '-> birth:', birth, '-> dni:', dni, '-> age:', age);
-
     return { dni, birthDate, age };
-  } catch (e) {
-    console.log('[dniOcr] error:', e);
+  } catch {
     return { dni: null, birthDate: null, age: null };
   }
 }

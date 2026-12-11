@@ -28,8 +28,7 @@ export default function PantallaRegistro() {
   const { t } = usarIdioma();
   const { iniciarRegistro, dniEscaneado, setDniEscaneado, verificarCorreoRegistro } = usarEstadoApp();
 
-  // Vienen del escaneo del DNI/consulta a RENIEC hecha antes en el flujo —
-  // solo lectura, el usuario nunca los escribe.
+  // El escaneo rellena los campos que el titular puede corregir.
   const [nombres, setNombres] = useState('');
   const [apellidoPaterno, setApellidoPaterno] = useState('');
   const [apellidoMaterno, setApellidoMaterno] = useState('');
@@ -86,17 +85,8 @@ export default function PantallaRegistro() {
 
   const confirmacionValida = confirmarContrasena.length > 0 && confirmarContrasena === contrasena;
   const puedeContinuar = identidadLista && correoVerificado && telefonoValido && puntaje === 4 && confirmacionValida && aceptado;
- 
-  console.log('Validations:', {                                                             
-      identidadLista,       // DNI has 8 digits & names are filled                            
-      correoVerificado,     // Email was successfully verified with OTP                       
-      telefonoValido,       // Phone has exactly 9 digits                                     
-      passwordOk: puntaje === 4, // Password has >= 10 chars + upper + lower + number         
-      confirmacionValida,   // Passwords match                                                
-      aceptado,             // Checkbox is ticked                                             
-    });  
- 
-    const cambiarCorreo = (v: string) => {
+
+  const cambiarCorreo = (v: string) => {
     setCorreo(v);
     setCorreoVerificado(false);
     setCodigoEnviado(false);
@@ -163,7 +153,7 @@ export default function PantallaRegistro() {
         <CampoTexto label={t('register.names')} icon="person" value={nombres} editable={true} onChangeText={setNombres} />
         <CampoTexto label={t('register.firstLastName')} icon="badge" value={apellidoPaterno} editable={true} onChangeText={setApellidoPaterno}/>
         <CampoTexto label={t('register.secondLastName')} icon="badge" value={apellidoMaterno} editable={true} onChangeText={setApellidoMaterno}/>
-        <CampoTexto label={t('register.dni')} icon="fingerprint" value={dni} editable={true} status="success" pista={t('register.verifiedReniec')} onChangeText={setDni}/>
+        <CampoTexto label={t('register.dni')} icon="fingerprint" value={dni} editable={true} onChangeText={setDni}/>
 
         <View>
           <CampoTexto

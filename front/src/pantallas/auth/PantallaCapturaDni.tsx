@@ -13,7 +13,6 @@ import { ListaParametrosAuth } from '../../navegacion/tipos';
 import { usarEstadoApp } from '../../estado/ContextoEstadoApp';
 import { analizarFrenteDni } from '../../libreria/dniOcr';
 import { analizarCodigoBarrasDni } from '../../libreria/dni';
-import { dniApi } from '../../libreria/api';
 import { usarIdioma } from '../../i18n/ContextoIdioma';
 
 type Fase = 'front' | 'back';
@@ -93,13 +92,11 @@ export default function PantallaCapturaDni() {
   };
 
   // istanbul ignore next
-  const alEscanearReverso = async (resultado: { data: string }) => {
+  const alEscanearReverso = (resultado: { data: string }) => {
     if (fase !== 'back' || reversoBloqueado.current) return;
     reversoBloqueado.current = true;
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
     const analizado = analizarCodigoBarrasDni(resultado.data);
-    console.log('[dniBack] raw barcode:', JSON.stringify(resultado.data));
-    console.log('[dniBack] parsed:', analizado, '-> frontDni:', dniFrenteRef.current);
 
     const rechazarYReintentar = (espera: number) => {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => {});
@@ -122,23 +119,9 @@ export default function PantallaCapturaDni() {
       return;
     }
 
-    setEstado('busy');
     setFallosReverso(0);
-    setPista(t('dniCapture.verifying', { dni: analizado.dni }));
-    try {
-      const verificado = await dniApi.lookup(analizado.dni);
-      setDniEscaneado({
-        ...analizado,
-        nombres: verificado.nombres,
-        apellidoPaterno: verificado.apellidoPaterno,
-        apellidoMaterno: verificado.apellidoMaterno,
-        fullName: verificado.fullName,
-      });
-      setPista(`✓ ${verificado.fullName}`);
-    } catch {
-      setDniEscaneado(analizado);
-      setPista(analizado.fullName ? `✓ ${analizado.fullName}` : `✓ ${t('dniCapture.detectedFallback', { dni: analizado.dni })}`);
-    }
+    setDniEscaneado(analizado);
+    setPista(t('dniCapture.detectedFallback', { dni: analizado.dni }));
     setEstado('success');
     setTimeout(() => nav.replace('Register'), 700);
   };

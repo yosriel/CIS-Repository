@@ -27,8 +27,14 @@ export async function consultarDni(dni: string): Promise<DniLookupResult> {
     throw new ErrorHttp(503, "El servicio de verificación de identidad no está configurado");
   }
 
-  const respuesta = await fetch(`https://api.decolecta.com/v1/reniec/dni?numero=${dni}`, {
+  const url = new URL("https://api.decolecta.com/v1/reniec/dni");
+  url.searchParams.set("numero", dni);
+  const respuesta = await fetch(url, {
     headers: { Authorization: `Bearer ${env.DNI_PROVIDER_TOKEN}` },
+    signal: AbortSignal.timeout(8_000),
+    redirect: "error",
+  }).catch(() => {
+    throw new ErrorHttp(503, "La verificación del DNI no está disponible. Intenta de nuevo.");
   });
 
   if (respuesta.status === 404) {
@@ -48,9 +54,27 @@ export async function consultarDni(dni: string): Promise<DniLookupResult> {
   const apellidoMaterno = String(datos.second_last_name ?? "");
   const nombreCompleto = String(datos.full_name ?? [nombres, apellidoPaterno, apellidoMaterno].filter(Boolean).join(" "));
 
-  if (!nombres && !nombreCompleto) {
+  if ((!nombres && !nombreCompleto) || (datos.document_number != null && String(datos.document_number) !== dni)) {
     throw new ErrorHttp(502, "Respuesta inesperada del servicio de verificación de identidad");
   }
 
   return { dni, nombres, apellidoPaterno, apellidoMaterno, fullName: nombreCompleto };
+}
+
+function normalizarNombre(nombre: string): string {
+  return nombre.normalize("NFKD").replace(/\p{M}/gu, "").toUpperCase().trim().replace(/\s+/g, " ");
+}
+
+export async function verificarDniRegistro(dni: string, nombre: string): Promise<void> {
+  const discrepancia = new ErrorHttp(422, "El DNI y el nombre no coinciden. Revisa los datos de tu documento.");
+  const datos = await consultarDni(dni).catch((error: unknown) => {
+    if (error instanceof ErrorHttp && error.status === 404) throw discrepancia;
+    throw error;
+  });
+  const nombres = normalizarNombre(datos.nombres);
+  const apellidos = normalizarNombre(`${datos.apellidoPaterno} ${datos.apellidoMaterno}`);
+  const coincidentes = nombres && apellidos
+    ? [`${nombres} ${apellidos}`, `${apellidos} ${nombres}`]
+    : [normalizarNombre(datos.fullName)];
+  if (!coincidentes.includes(normalizarNombre(nombre))) throw discrepancia;
 }

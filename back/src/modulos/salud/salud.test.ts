@@ -1,7 +1,7 @@
 import request from "supertest";
 import { crearApp } from "../../aplicacion";
 
-describe("Health API", () => {
+describe("rutas públicas", () => {
   const app = crearApp();
 
   it("responde correctamente en GET /health", async () => {
@@ -13,6 +13,13 @@ describe("Health API", () => {
 
   it("responde 404 para una ruta inexistente", async () => {
     const respuesta = await request(app).get("/ruta-inexistente");
+
+    expect(respuesta.status).toBe(404);
+    expect(respuesta.body).toEqual({ error: "Recurso no encontrado" });
+  });
+
+  it("no expone la consulta de DNI fuera del laboratorio", async () => {
+    const respuesta = await request(app).get("/api/dni/00000000");
 
     expect(respuesta.status).toBe(404);
     expect(respuesta.body).toEqual({ error: "Recurso no encontrado" });
