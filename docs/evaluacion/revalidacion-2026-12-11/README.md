@@ -71,3 +71,9 @@ La restauración desde Neon muestra recuperación de una copia consistente en el
 - Rendimiento. Ejecutar [la prueba escalonada](../prueba_escalonada.py) contra el endpoint autorizado. Para repetir el estrés usar su función `hit` con 40 trabajadores y 120 solicitudes. El gráfico se regenera con `python graficar.py` y Matplotlib 3.11.
 - Perfil. Compilar la API con `npm run build` y usar [el perfilador V8](../perfilar_local.cjs) con variables de un entorno aislado.
 - Continuidad. Seguir [la puesta en marcha de Docker](../../../laboratorio/README.md) y ejecutar `python3 laboratorio/verificar_continuidad.py`. El [ensayo de promoción](../continuidad_postgres.py) requiere `initdb`, `pg_basebackup`, `pg_dump`, `pg_restore`, Prisma y Node.js.
+
+## Verificación posterior de correo y almacenamiento facial
+
+Cloudinary Free quedó conectado a Render en el despliegue `dep-dce2kprncjis73aat8u0`. La prueba HTTPS usó un retrato y una cuenta ficticios, con el correo controlado autorizado por su titular. La API respondió 204 al envío y la verificación del OTP, 201 al registro y 200 al ingreso facial y la consulta de cuenta. Brevo confirmó la entrega del estado de cuenta con un archivo adjunto. Se retiraron la cuenta y las referencias generadas para la prueba. [Evidencia de la integración](integracion-cloudinary-brevo.json).
+
+Para habilitar Decolecta, el APK 1.0.3 conserva la captura local del documento. El backend restringe la consulta del proveedor al registro con OTP válido y compara los nombres ingresados. La consulta directa queda disponible para documentos ficticios en Docker. Este cambio elimina el envío de datos del documento a los registros del APK.

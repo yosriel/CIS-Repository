@@ -14,7 +14,8 @@ import type {
   EntradaSolicitarRestablecerContrasena,
   EntradaRegistro,
 } from "./autenticacion.validadores";
-import { solicitarOtpRestablecerContrasena, verificarOtpRestablecerContrasena, verificarOtpRegistro } from "../verificacion/otp.servicio";
+import { solicitarOtpRestablecerContrasena, verificarOtpRestablecerContrasena, verificarOtpRegistro, verificarOtpRegistroPrevio } from "../verificacion/otp.servicio";
+import { verificarDniRegistro } from "../dni/dni.servicio";
 import { crearCuentaParaUsuario } from "../cuenta/cuenta.servicio";
 import { sembrarBeneficiariosPorDefecto } from "../destinatarios/destinatarios.servicio";
 import { compareFaces } from "../verificacion/rostro.servicio";
@@ -54,6 +55,13 @@ export async function registrar(entrada: EntradaRegistro, metaSolicitud: MetaSol
     throw new ErrorHttp(409, "Ya existe una cuenta con ese correo");
   }
 
+  if (env.DNI_PROVIDER_TOKEN && !env.isLab) {
+    if (!entrada.dni || !/^\d{8}$/.test(entrada.dni)) {
+      throw new ErrorHttp(422, "El DNI debe tener 8 dígitos");
+    }
+    await verificarOtpRegistroPrevio(entrada.email, entrada.otpCode);
+    await verificarDniRegistro(entrada.dni, entrada.fullName);
+  }
   await verificarOtpRegistro(entrada.email, entrada.otpCode);
 
   const hashContrasena = await hashearContrasena(entrada.password);

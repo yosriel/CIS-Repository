@@ -1,0 +1,17 @@
+{
+  "utc": "2026-12-11T16:55:59.262793+00:00",
+  "datos": "Retrato y cuenta ficticios",
+  "/health/db": 200,
+  "/api/verification/face-match": 200,
+  "/api/verification/otp/request": 204,
+  "/api/verification/otp/verify": 204,
+  "/api/auth/register": 201,
+  "/api/auth/face-login": 200,
+  "/api/account": 200,
+  "/api/statements/send": 204,
+  "pdf": {
+    "adjuntos": 1,
+    "entregado": true
+  },
+  "limpieza": "cuenta y referencias eliminadas"
+}
