@@ -1,4 +1,17 @@
-import { analizarCodigoBarrasDni } from '../../src/libreria/dni';
+import { analizarCodigoBarrasDni, leerDniMrz } from '../../src/libreria/dni';
+
+describe('leerDniMrz', () => {
+  it('lee el número TD1 peruano y tolera espacios y confusiones del OCR', () => {
+    expect(leerDniMrz('I‹ PER OOOO OOOI ‹ 3 <<<<<<')).toBe('00000001');
+    expect(leerDniMrz('IDPER0000000192<<<<<<<<<<<<<<')).toBe('00000001');
+  });
+
+  it('rechaza texto sin cabecera peruana y números con un control incorrecto', () => {
+    expect(leerDniMrz('I<ESP00000001<3<<<<<<<<<<<<<<')).toBeNull();
+    expect(leerDniMrz('I<PER00000001<4<<<<<<<<<<<<<<')).toBeNull();
+    expect(leerDniMrz('DNI 00000001')).toBeNull();
+  });
+});
 import { calcularEdad } from '../../src/libreria/dniOcr';
 
 describe('libreria/dni', () => {

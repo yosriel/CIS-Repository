@@ -1,6 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { NotificationItem, Payee, ServiceBill, Session, Tx } from './tipos';
-import { DatosDni } from '../libreria/dni';
+import { DatosDniCapturado } from '../libreria/dni';
 import {
   AccountSummary,
   accountApi,
@@ -220,7 +220,7 @@ export function usarEstadoAppInterno() {
   const [sesiones, setSessions] = useState<SecuritySession[]>([]);
 
   const [retiro, setWithdraw] = useState<{ id: string; code: string; qr: string; deadline: number; amount: number } | null>(null);
-  const [dniEscaneado, setDniEscaneado] = useState<DatosDni | null>(null);
+  const [dniEscaneado, setDniEscaneado] = useState<DatosDniCapturado | null>(null);
   const [fotoFrenteDni, setFotoFrenteDni] = useState<string | null>(null);
   const [numeroFrenteDni, setNumeroFrenteDni] = useState<string | null>(null);
   // Se guarda el código apenas se verifica el correo en el formulario de
