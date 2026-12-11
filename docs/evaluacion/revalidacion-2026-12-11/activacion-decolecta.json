@@ -1,0 +1,52 @@
+{
+  "despliegue": {
+    "utc": "2026-12-11T17:59:44.268217+00:00",
+    "deploy": "dep-dce3iq8473hc73b45n5g",
+    "revision": "effb16c7905a4b6e230e76c159a64606ef3a4e9d",
+    "db_http": 200,
+    "consulta_directa_http": 404,
+    "proveedor_configurado": true,
+    "registro_con_otp_invalido_http": 400,
+    "gastos_sin_sesion_http": 401,
+    "decolecta_documento_ficticio_http": 404,
+    "apk_actualizacion": "1.0.2 firmado a 1.0.3 firmado",
+    "login_desde_apk": true
+  },
+  "apk": {
+    "apk": "1.0.3",
+    "version_code": 4,
+    "actualizacion_desde_firmado": "1.0.2",
+    "ingreso_en_emulador": true,
+    "presentacion": "pantalla de saldo",
+    "jvm": "21.0.13.0.3",
+    "gradle": "9.3.1",
+    "sdk_android": 36,
+    "api_pruebas_sin_bd": 95,
+    "android_pruebas": 391,
+    "ci_pr9": "API, Android y laboratorio aprobados",
+    "dispositivo_android_11": {
+      "instalado": true,
+      "actividad_inicio": true
+    }
+  },
+  "rendimiento": {
+    "utc": "2026-12-11T18:04:48.346760+00:00",
+    "ruta": "/health/db",
+    "solicitudes": 20,
+    "concurrencia": 4,
+    "exitos": 20,
+    "p50_ms": 195.95,
+    "p95_ms": 270.6,
+    "max_ms": 292.5,
+    "umbral_p95_ms": 1000
+  },
+  "monitoreo": {
+    "inicio_utc": "2026-12-11T17:32:38.670991+00:00",
+    "fin_utc": "2026-12-11T18:02:38.670991+00:00",
+    "cpu_nucleos_max": 0.07733167,
+    "memoria_mib_max": 402.38,
+    "registros_sanitizados": 51,
+    "neon_almacenamiento_logico_bytes": 8839168,
+    "neon_tls": "TLSv1.3"
+  }
+}

@@ -1,4 +1,5 @@
 import TextRecognition, { TextRecognitionResult } from '@react-native-ml-kit/text-recognition';
+import { leerDniMrz } from './dni';
 
 export type AnalisisFrenteDni = {
   dni: string | null;
@@ -105,4 +106,9 @@ export async function analizarFrenteDni(uri: string): Promise<AnalisisFrenteDni>
   } catch {
     return { dni: null, birthDate: null, age: null };
   }
+}
+
+export async function analizarReversoDni(uri: string): Promise<string | null> {
+  const resultado = await TextRecognition.recognize(uri);
+  return leerDniMrz(resultado.text);
 }
