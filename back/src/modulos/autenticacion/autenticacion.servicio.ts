@@ -21,6 +21,8 @@ import { compareFaces } from "../verificacion/rostro.servicio";
 import { subirReferenciaFacial, urlTemporalReferenciaFacial } from "../../libreria/cloudinary";
 import { registrarAuditoria } from "../auditoria/auditoria.servicio";
 import type { MetaSolicitud } from "../../libreria/metaSolicitud";
+import { env } from "../../configuracion/entorno";
+import { guardarReferenciaLocal, leerReferenciaLocal } from "../../libreria/referenciaLocal";
 
 const MAX_INTENTOS_FALLIDOS = 5;
 const DURACION_BLOQUEO_MS = 15 * 60 * 1000;
@@ -80,9 +82,10 @@ export async function registrar(entrada: EntradaRegistro, metaSolicitud: MetaSol
   // el registro por esto.
   if (entrada.dniPhoto && entrada.selfie) {
     try {
+      const guardarReferencia = env.isLab ? guardarReferenciaLocal : subirReferenciaFacial;
       const [urlFotoDni, urlFotoSelfie] = await Promise.all([
-        subirReferenciaFacial(entrada.dniPhoto, `${usuario.id}-dni`),
-        subirReferenciaFacial(entrada.selfie, `${usuario.id}-selfie`),
+        guardarReferencia(entrada.dniPhoto, `${usuario.id}-dni`),
+        guardarReferencia(entrada.selfie, `${usuario.id}-selfie`),
       ]);
       await prisma.faceReference.create({ data: { userId: usuario.id, dniPhotoUrl: urlFotoDni, selfiePhotoUrl: urlFotoSelfie } });
     } catch (error) {
@@ -239,8 +242,11 @@ export async function iniciarSesionConRostro(entrada: EntradaLoginFacial, metaSo
   // ejecutan en secuencia: el plan gratuito de Face++ rechaza solicitudes
   // concurrentes de la misma clave de API (CONCURRENCY_LIMIT_EXCEEDED)
   // cuando ambas llamadas se disparan en paralelo.
-  const contraDni = await compareFaces({ base64: entrada.selfie }, { url: urlTemporalReferenciaFacial(usuario.faceReference.dniPhotoUrl) });
-  const contraSelfie = await compareFaces({ base64: entrada.selfie }, { url: urlTemporalReferenciaFacial(usuario.faceReference.selfiePhotoUrl) });
+  const imagenReferencia = async (referencia: string) => env.isLab
+    ? { base64: await leerReferenciaLocal(referencia) }
+    : { url: urlTemporalReferenciaFacial(referencia) };
+  const contraDni = await compareFaces({ base64: entrada.selfie }, await imagenReferencia(usuario.faceReference.dniPhotoUrl));
+  const contraSelfie = await compareFaces({ base64: entrada.selfie }, await imagenReferencia(usuario.faceReference.selfiePhotoUrl));
   const mejorResultado = contraDni.confidence >= contraSelfie.confidence ? contraDni : contraSelfie;
 
   if (!mejorResultado.matched) {

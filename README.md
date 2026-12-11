@@ -13,3 +13,7 @@ El plan Free del Blueprint sirve para validar la integración. Para una publicac
 ## Evaluación técnica
 
 La [evaluación de rendimiento, monitoreo, perfilamiento y recuperación](docs/evaluacion/README.md) incluye resultados, gráfico SVG, datos brutos y scripts reproducibles.
+
+## Laboratorio con Docker
+
+La [guía del laboratorio](laboratorio/README.md) permite iniciar NovaBank con PostgreSQL, Mailpit, comparación facial local y monitoreo en el mismo equipo. Incluye pruebas de registro, pago de demostración, restauración y alertas.

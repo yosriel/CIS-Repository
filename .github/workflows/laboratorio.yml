@@ -1,0 +1,36 @@
+name: Laboratorio Docker
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - back/**
+      - laboratorio/**
+      - compose.yaml
+      - .env.laboratorio.example
+      - .github/workflows/laboratorio.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  laboratorio:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Iniciar Docker Compose
+        run: |
+          python3 laboratorio/preparar.py
+          docker compose --env-file .env.laboratorio up --build -d --wait --wait-timeout 150
+      - name: Probar registro, correo, pagos y recuperación
+        run: |
+          python3 laboratorio/verificar.py
+          python3 laboratorio/verificar_continuidad.py
+      - name: Mostrar estado si falla el laboratorio
+        if: failure()
+        run: docker compose --env-file .env.laboratorio ps -a
+      - name: Detener contenedores de esta ejecución
+        if: always()
+        run: docker compose --env-file .env.laboratorio down --volumes

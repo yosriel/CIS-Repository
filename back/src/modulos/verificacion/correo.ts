@@ -10,6 +10,27 @@ import { ErrorHttp } from "../../intermediarios/manejadorErrores";
 export type EmailAttachment = { name: string; content: string }; // content va en base64
 
 export async function enviarCorreo(destinatario: string, asunto: string, html: string, adjuntos?: EmailAttachment[]): Promise<void> {
+  if (env.isLab) {
+    const respuesta = await fetch(new URL("/api/v1/send", env.LAB_MAIL_URL), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        From: { Email: "notificaciones@novabank.test", Name: "NovaBank" },
+        To: [{ Email: destinatario }],
+        Subject: asunto,
+        HTML: html,
+        Attachments: adjuntos?.map(({ name, content }) => ({
+          Filename: name,
+          Content: content,
+          ContentType: "application/pdf",
+        })),
+      }),
+      signal: AbortSignal.timeout(5000),
+    }).catch(() => null);
+    if (!respuesta?.ok) throw new ErrorHttp(503, "El buzón local no está disponible");
+    return;
+  }
+
   if (env.BREVO_API_KEY && env.BREVO_FROM_EMAIL) {
     const respuesta = await fetch("https://api.brevo.com/v3/smtp/email", {
       method: "POST",

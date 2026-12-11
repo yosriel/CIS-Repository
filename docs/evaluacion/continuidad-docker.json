@@ -1,0 +1,15 @@
+{
+  "restauracion": {
+    "segundos": 0.247,
+    "migraciones": 22,
+    "usuarios": 1,
+    "proveedores": 5
+  },
+  "monitoreo": {
+    "deteccion_segundos": 0.222,
+    "alerta_buzon_segundos": 23.938,
+    "recuperacion_segundos_desde_reinicio": 0.719,
+    "alerta_recibida": true,
+    "resolucion_recibida": true
+  }
+}

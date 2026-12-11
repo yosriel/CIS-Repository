@@ -32,6 +32,13 @@ const envSchema = z.object({
   CLOUDINARY_API_KEY: z.string().optional(),
   CLOUDINARY_API_SECRET: z.string().optional(),
   PUBLIC_BASE_URL: z.string().optional(),
+  NOVABANK_LAB: z.enum(["0", "1"]).default("0"),
+  LAB_MAIL_URL: z.url().default("http://mailpit:8025"),
+  LAB_FACE_URL: z.url().default("http://rostro:8080"),
+  LAB_FACE_DIR: z.string().min(1).default("/var/lib/novabank/referencias"),
+}).refine((config) => config.NOVABANK_LAB === "0" || config.NODE_ENV === "development", {
+  path: ["NOVABANK_LAB"],
+  message: "El laboratorio solo está disponible con NODE_ENV=development",
 });
 
 const parsed = envSchema.safeParse(process.env);
@@ -45,6 +52,7 @@ export const env = {
   ...parsed.data,
   corsOrigins: parsed.data.CORS_ORIGIN.split(",").map((o) => o.trim()).filter(Boolean),
   isProduction: parsed.data.NODE_ENV === "production",
+  isLab: parsed.data.NOVABANK_LAB === "1",
   // Render expone esta variable sola en cada servicio web — sirve de
   // respaldo si no se configuró PUBLIC_BASE_URL a mano.
   publicBaseUrl: parsed.data.PUBLIC_BASE_URL ?? process.env.RENDER_EXTERNAL_URL ?? `http://localhost:${parsed.data.PORT}`,

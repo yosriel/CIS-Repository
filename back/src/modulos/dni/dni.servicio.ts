@@ -14,6 +14,15 @@ export type DniLookupResult = {
 // devuelve — verificado a mano contra una respuesta real, no adivinado de
 // la documentación, ya que la forma de las APIs de terceros cambia.
 export async function consultarDni(dni: string): Promise<DniLookupResult> {
+  if (env.isLab) {
+    const nombres = dni === "00000001" ? "Alex" : dni === "00000002" ? "Sam" : undefined;
+    if (!nombres) throw new ErrorHttp(404, "No se encontró un documento en el catálogo de pruebas");
+    return {
+      dni, nombres, apellidoPaterno: "Demo", apellidoMaterno: "CIS",
+      fullName: `${nombres} Demo CIS`,
+    };
+  }
+
   if (!env.DNI_PROVIDER_TOKEN) {
     throw new ErrorHttp(503, "El servicio de verificación de identidad no está configurado");
   }

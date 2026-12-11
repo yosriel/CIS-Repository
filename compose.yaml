@@ -1,0 +1,103 @@
+name: novabank-cis-lab
+
+x-registros: &registros
+  driver: json-file
+  options:
+    max-size: "5m"
+    max-file: "3"
+
+services:
+  postgres:
+    image: postgres:16-bookworm
+    environment:
+      POSTGRES_DB: novabank_lab
+      POSTGRES_USER: novabank
+      POSTGRES_PASSWORD: ${LAB_DB_PASSWORD:?Ejecuta python3 laboratorio/preparar.py}
+    volumes:
+      - postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U novabank -d novabank_lab"]
+      interval: 3s
+      timeout: 2s
+      retries: 12
+    logging: *registros
+
+  mailpit:
+    image: axllent/mailpit:v1.34.1
+    environment:
+      MP_DATABASE: /data/mailpit.db
+      MP_MAX_MESSAGES: "200"
+    ports:
+      - "127.0.0.1:${LAB_MAIL_PORT:-8025}:8025"
+    volumes:
+      - mailpit:/data
+    logging: *registros
+
+  rostro:
+    build: ./laboratorio/rostro
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=2)"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    read_only: true
+    logging: *registros
+
+  api:
+    build: ./back
+    environment:
+      NODE_ENV: development
+      NOVABANK_LAB: "1"
+      PORT: "3000"
+      DATABASE_URL: postgresql://novabank:${LAB_DB_PASSWORD:?Ejecuta python3 laboratorio/preparar.py}@postgres:5432/novabank_lab
+      JWT_ACCESS_SECRET: ${LAB_ACCESS_SECRET:?Ejecuta python3 laboratorio/preparar.py}
+      JWT_REFRESH_SECRET: ${LAB_REFRESH_SECRET:?Ejecuta python3 laboratorio/preparar.py}
+      ENCRYPTION_KEY: ${LAB_ENCRYPTION_KEY:?Ejecuta python3 laboratorio/preparar.py}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rostro:
+        condition: service_healthy
+      mailpit:
+        condition: service_started
+    ports:
+      - "127.0.0.1:${LAB_API_PORT:-3300}:3000"
+    volumes:
+      - referencias:/var/lib/novabank/referencias
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/health/db').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 3s
+      start_period: 20s
+      retries: 12
+    logging: *registros
+
+  blackbox:
+    image: prom/blackbox-exporter:v0.30.0
+    volumes:
+      - ./laboratorio/monitoreo/blackbox.yml:/etc/blackbox_exporter/config.yml:ro
+    logging: *registros
+
+  prometheus:
+    image: prom/prometheus:v3.16.0
+    ports:
+      - "127.0.0.1:${LAB_PROM_PORT:-9090}:9090"
+    volumes:
+      - ./laboratorio/monitoreo/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./laboratorio/monitoreo/reglas.yml:/etc/prometheus/reglas.yml:ro
+      - prometheus:/prometheus
+    logging: *registros
+
+  alertmanager:
+    image: prom/alertmanager:v0.35.1
+    volumes:
+      - ./laboratorio/monitoreo/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+      - alertmanager:/alertmanager
+    logging: *registros
+
+volumes:
+  postgres:
+  mailpit:
+  referencias:
+  prometheus:
+  alertmanager:
