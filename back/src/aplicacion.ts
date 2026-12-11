@@ -4,6 +4,7 @@ import { applySecurityMiddleware } from "./intermediarios/seguridad";
 import { generalLimiter } from "./intermediarios/limiteTasa";
 import { errorHandler, notFoundHandler } from "./intermediarios/manejadorErrores";
 import { healthRouter } from "./modulos/salud/salud.rutas";
+import { metricsRouter, registrarMetricasHttp } from "./modulos/monitoreo/metricas";
 import { authRouter } from "./modulos/autenticacion/autenticacion.rutas";
 import { dniRouter } from "./modulos/dni/dni.rutas";
 import { verificationRouter } from "./modulos/verificacion/verificacion.rutas";
@@ -28,11 +29,13 @@ export function crearApp() {
   app.use(generalLimiter);
   // 8mb cubre un par selfie + foto de DNI en base64 para la verificación facial
   app.use(express.json({ limit: "8mb", inflate: false }));
+  app.use(registrarMetricasHttp);
 
   // Público y de solo lectura (logo y afines para incrustar en correos)
   app.use("/assets", express.static(path.join(__dirname, "assets")));
 
   app.use(healthRouter);
+  app.use(metricsRouter);
   app.use("/api/auth", authRouter);
   app.use("/api/dni", dniRouter);
   app.use("/api/verification", verificationRouter);

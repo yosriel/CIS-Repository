@@ -3,7 +3,7 @@ name: API - smoke test
 on:
   push:
     branches: [main]
-    paths: [.github/workflows/api-smoke.yml]
+    paths: [.github/workflows/api-smoke.yml, scripts/observar_api.py, scripts/observar_render.py, back/src/modulos/monitoreo/**, render.yaml]
   schedule:
     - cron: '17 * * * *'
   workflow_dispatch:
@@ -25,6 +25,9 @@ jobs:
       API_BASE_URL: ${{ inputs.api_base_url || vars.API_BASE_URL || 'https://novabank-cis-api-zilo.onrender.com' }}
 
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Preparar carpeta de evidencia de monitoreo
+        run: mkdir -p "$RUNNER_TEMP/novabank-monitoring"
       - name: Verificar endpoint de salud
         run: |
           [[ "$API_BASE_URL" == https://* ]]
@@ -44,3 +47,37 @@ jobs:
           estado=$(curl --silent --show-error --proto '=https' --max-time 15 --output /dev/null --write-out '%{http_code}' \
             "${API_BASE_URL%/}/api/transactions/spending")
           test "$estado" = 401
+
+      - name: Recoger métricas protegidas de aplicación
+        if: ${{ !inputs.api_base_url || inputs.api_base_url == (vars.API_BASE_URL || 'https://novabank-cis-api-zilo.onrender.com') }}
+        shell: bash
+        env:
+          MONITORING_TOKEN: ${{ secrets.MONITORING_TOKEN }}
+        run: |
+          if [[ -z "$MONITORING_TOKEN" ]]; then
+            echo "MONITORING_TOKEN aún no está configurado como secreto de Actions; el muestreo de recursos de aplicación no puede ejecutarse." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          python3 scripts/observar_api.py | tee "$RUNNER_TEMP/novabank-monitoring/api.json"
+
+      - name: Recoger métricas nativas de Render
+        if: ${{ !cancelled() && (!inputs.api_base_url || inputs.api_base_url == (vars.API_BASE_URL || 'https://novabank-cis-api-zilo.onrender.com')) }}
+        shell: bash
+        env:
+          RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
+          RENDER_SERVICE_ID: ${{ vars.RENDER_SERVICE_ID }}
+        run: |
+          if [[ -z "$RENDER_API_KEY" || -z "$RENDER_SERVICE_ID" ]]; then
+            echo "RENDER_API_KEY y RENDER_SERVICE_ID aún no están configurados; faltan las métricas nativas de infraestructura del servicio." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          python3 scripts/observar_render.py | tee "$RUNNER_TEMP/novabank-monitoring/render.json"
+
+      - name: Conservar reporte descargable por siete días
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: novabank-monitoreo-${{ github.run_id }}
+          path: ${{ runner.temp }}/novabank-monitoring/*.json
+          if-no-files-found: ignore
+          retention-days: 7

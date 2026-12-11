@@ -10,6 +10,14 @@ alerting:
 rule_files: ["/etc/prometheus/reglas.yml"]
 
 scrape_configs:
+  - job_name: novabank_api
+    metrics_path: /internal/metrics
+    authorization:
+      type: Bearer
+      credentials_file: /run/secrets/lab_monitoring_token
+    static_configs:
+      - targets: ["api:3000"]
+
   - job_name: novabank
     metrics_path: /probe
     params:
@@ -23,3 +31,7 @@ scrape_configs:
         target_label: instance
       - target_label: __address__
         replacement: blackbox:9115
+
+  - job_name: container_resources
+    static_configs:
+      - targets: ["cadvisor:8080"]

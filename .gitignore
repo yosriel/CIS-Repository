@@ -1,5 +1,11 @@
 .env.laboratorio
+.lab-secrets/
 laboratorio/artefactos/
+backups/
+*.dump
+*.dump.age
+*.agekey
+age.identity
 back/rostro/.deps/
 back/rostro/*.onnx
 __pycache__/

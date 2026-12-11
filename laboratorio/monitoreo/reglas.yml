@@ -8,3 +8,31 @@ groups:
           severity: warning
         annotations:
           summary: 'Falló el chequeo de NovaBank en {{ $labels.instance }}'
+      - alert: NovaBankMetricasDeApiNoDisponibles
+        expr: up{job="novabank_api"} == 0
+        for: 30s
+        labels:
+          severity: warning
+        annotations:
+          summary: 'No se pueden leer las métricas protegidas de la API'
+      - alert: NovaBankMemoriaAlta
+        expr: process_resident_memory_bytes{job="novabank_api"} > 483183820
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: 'La API supera el 90 % de la memoria de referencia de 512 MiB'
+      - alert: NovaBankDiscoBajo
+        expr: process_filesystem_available_bytes{job="novabank_api"} < 52428800
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: 'Quedan menos de 50 MiB disponibles en el filesystem de la API'
+      - alert: NovaBankColectorDeContenedoresNoDisponible
+        expr: up{job="container_resources"} == 0
+        for: 30s
+        labels:
+          severity: warning
+        annotations:
+          summary: 'cAdvisor dejó de entregar métricas de recursos del laboratorio'

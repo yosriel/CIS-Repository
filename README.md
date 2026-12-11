@@ -16,6 +16,8 @@ La demo publicada ejecuta la API en Render Free y guarda sus datos en Neon Free.
 
 La [evaluación de rendimiento, monitoreo, perfilamiento y recuperación](docs/evaluacion/README.md) incluye resultados, gráfico SVG, datos brutos y scripts reproducibles.
 
+El laboratorio incorpora métricas protegidas de la API, cAdvisor/Prometheus/Alertmanager y recolección automática de CPU, memoria, filesystem, red y solicitudes. Para habilitar copias de PostgreSQL cifradas y restauración manual aislada, sigue la [guía de respaldo](docs/operacion/respaldo-postgres.md).
+
 ## Laboratorio con Docker
 
 La [guía del laboratorio](laboratorio/README.md) permite iniciar NovaBank con PostgreSQL, Mailpit, comparación facial local y monitoreo en el mismo equipo. Incluye pruebas de registro, pago de demostración, restauración y alertas.

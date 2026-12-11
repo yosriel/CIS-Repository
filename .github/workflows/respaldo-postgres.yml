@@ -1,0 +1,41 @@
+name: Respaldo cifrado PostgreSQL
+
+on:
+  schedule:
+    - cron: '0 */12 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: novabank-postgres-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      BACKUP_OUTPUT_DIR: ${{ runner.temp }}/novabank-backup
+      MAX_BACKUP_BYTES: "52428800"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Instalar herramientas PostgreSQL y age
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes age postgresql-client-16
+          pg_dump --version
+          age --version
+      - name: Crear respaldo PostgreSQL cifrado
+        env:
+          NEON_DATABASE_URL: ${{ secrets.NEON_DATABASE_URL }}
+          BACKUP_AGE_RECIPIENT: ${{ vars.BACKUP_AGE_RECIPIENT }}
+        run: bash scripts/respaldo_postgres_cifrado.sh
+      - name: Conservar respaldo cifrado por tres días
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: novabank-postgres-${{ github.run_id }}
+          path: ${{ runner.temp }}/novabank-backup/*.dump.age
+          if-no-files-found: error
+          retention-days: 3

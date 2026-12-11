@@ -30,6 +30,7 @@ const envSchema = z.object({
   CLOUDINARY_API_KEY: z.string().optional(),
   CLOUDINARY_API_SECRET: z.string().optional(),
   PUBLIC_BASE_URL: z.string().optional(),
+  MONITORING_TOKEN: z.string().min(32).optional(),
   NOVABANK_LAB: z.enum(["0", "1"]).default("0"),
   LAB_MAIL_URL: z.url().default("http://mailpit:8025"),
   LAB_FACE_URL: z.url().default("http://rostro:8080"),

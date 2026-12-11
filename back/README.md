@@ -18,6 +18,12 @@ npm run dev
 
 La API escucha en `http://localhost:3000`. `GET /health` indica que está activa y `GET /health/db` comprueba la conexión a PostgreSQL.
 
+### Métricas protegidas
+
+`GET /internal/metrics` publica en formato Prometheus el uso de CPU y memoria del proceso, el espacio total y disponible del filesystem de la aplicación, y contadores e histogramas de solicitudes HTTP por plantilla de ruta, método y estado. No incluye DNI, correo, identificadores ni query strings. La ruta permanece oculta con HTTP 404 hasta configurar `MONITORING_TOKEN` con al menos 32 caracteres; el cliente debe enviar `Authorization: Bearer <token>`. Las métricas se reinician con el proceso. Render conserva además sus métricas de servicio y registros de aplicación.
+
+El Blueprint crea `MONITORING_TOKEN` como variable secreta. Para el monitor horario de GitHub Actions, copia su valor al secreto de Actions con el mismo nombre. El workflow toma dos muestras con 15 segundos de diferencia y agrega CPU, RAM, filesystem y contadores HTTP al resumen de ejecución. Para las métricas nativas de CPU, memoria, ancho de banda saliente y solicitudes HTTP de Render, configura además un API key con permiso de lectura en `RENDER_API_KEY` y el identificador `srv-...` del servicio en la variable `RENDER_SERVICE_ID`. El workflow informa si estos datos aún no están configurados. No registres los tokens en Git ni en los logs.
+
 ## Flujos de Proyecto Scrum
 
 Todos estos endpoints requieren `Authorization: Bearer <accessToken>`.
