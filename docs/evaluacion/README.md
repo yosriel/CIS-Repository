@@ -103,3 +103,9 @@ La copia de Render se conserva cifrada fuera del repositorio, con el material de
 Se ejecutó el [laboratorio local](../../laboratorio/README.md) con la API, PostgreSQL, Mailpit, OpenCV, Prometheus, Blackbox Exporter y Alertmanager. Se comprobó registro con OTP, rechazo de acceso sin sesión y de OTP incorrecto, pago de un recibo ficticio, estado de cuenta en PDF, recuperación de contraseña y acceso facial con una referencia cifrada. El retrato es sintético.
 
 El [resultado del ensayo](continuidad-docker.json) registró una detección de 503 en 0,222 s tras detener PostgreSQL. Mailpit recibió la alerta en 23,938 s y la API recuperó disponibilidad en 0,719 s desde el reinicio. También llegó la notificación de resolución. Se restauró una copia en una base separada y se comprobaron las 22 migraciones, las cuentas de prueba vigentes al momento de la copia y los cinco proveedores. Esta prueba se realizó en un solo equipo.
+
+## Cambio de base pública a Neon Free
+
+El 11 de diciembre de 2026 se restauró una copia de ensayo en Neon y se validaron el arranque de Prisma, la salud de la API y las consultas autenticadas. Antes del corte, PostgreSQL de Render quedó temporalmente en solo lectura. La copia final conservó las 22 migraciones, dos cuentas, cinco proveedores, un movimiento y el saldo agregado. Se comprobaron la conexión TLS y un inicio de sesión registrado en Neon después del despliegue. También se verificaron cuenta, catálogo, gastos y cierre de sesión.
+
+La ventana desde el bloqueo de escrituras hasta confirmar el despliegue en Render duró 134,24 s. El valor mide este cambio planificado. La URL pública se mantuvo y la base anterior quedó disponible para recuperación con el acceso externo cerrado.
